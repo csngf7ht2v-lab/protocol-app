@@ -41,7 +41,7 @@ self.addEventListener('fetch', e => {
         if (page.ok && !page.redirected && /text\/html/i.test(page.headers.get('content-type')||'')) {
           const html = await page.clone().text();
           const v = html.match(/PROTOCOL<span[^>]*>\s*\/\s*(\d+)\.(\d+)/);
-          if (v && (+v[1]>1 || (+v[1]===1 && +v[2]>=14))) {
+          if (v && (+v[1]>1 || (+v[1]===1 && +v[2]>=15))) {
             await cache.put(shell,page.clone()).catch(()=>{});
             return page;
           }
