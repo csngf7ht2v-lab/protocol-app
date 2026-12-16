@@ -1,12 +1,12 @@
-const C = 'protocol-1.14-refresh';
+const C = 'protocol-1.15';
 const shell = new URL('index.html', self.registration.scope).href;
-const fresh = shell + '?release=1.14-refresh';
+const fresh = shell + '?release=1.15';
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(C);
     const page = await fetch(fresh, {cache:'no-store'});
-    if (!page.ok || !(await page.clone().text()).includes('function removeSaved14(')) {
+    if (!page.ok || !(await page.clone().text()).includes('function bindPlate15(')) {
       throw new Error('Release not ready');
     }
     await cache.addAll(['./manifest.json','./icon.svg']);
