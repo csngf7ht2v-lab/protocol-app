@@ -1,14 +1,18 @@
-const C = 'protocol-1.14';
+const C = 'protocol-1.14-refresh';
+const shell = new URL('index.html', self.registration.scope).href;
+const fresh = shell + '?release=1.14-refresh';
 
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(C).then(c => c.addAll([
-      './',
-      './index.html',
-      './manifest.json',
-      './icon.svg'
-    ])).then(() => self.skipWaiting())
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(C);
+    const page = await fetch(fresh, {cache:'no-store'});
+    if (!page.ok || !(await page.clone().text()).includes('function removeSaved14(')) {
+      throw new Error('Release not ready');
+    }
+    await cache.addAll(['./manifest.json','./icon.svg']);
+    await cache.put(shell,page);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
@@ -27,6 +31,26 @@ self.addEventListener('fetch', e => {
     new URL(e.request.url).origin !== location.origin
   ) return;
 
+  const url = new URL(e.request.url);
+  if (e.request.mode === 'navigate' &&
+      [self.registration.scope,shell].includes(url.origin+url.pathname)) {
+    e.respondWith((async () => {
+      const cache = await caches.open(C);
+      try {
+        const page = await fetch(e.request,{cache:'no-store'});
+        if (page.ok && !page.redirected && /text\/html/i.test(page.headers.get('content-type')||'')) {
+          const html = await page.clone().text();
+          const v = html.match(/PROTOCOL<span[^>]*>\s*\/\s*(\d+)\.(\d+)/);
+          if (v && (+v[1]>1 || (+v[1]===1 && +v[2]>=14))) {
+            await cache.put(shell,page.clone()).catch(()=>{});
+            return page;
+          }
+        }
+      } catch {}
+      return (await cache.match(shell)) || fetch(fresh,{cache:'no-store'});
+    })());
+    return;
+  }
   e.respondWith(
     fetch(e.request).catch(() =>
       caches.match(e.request).then(r =>
