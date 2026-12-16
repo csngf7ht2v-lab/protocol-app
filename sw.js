@@ -1,4 +1,4 @@
-const C = 'protocol-1.9';
+const C = 'protocol-1.10';
 
 self.addEventListener('install', e => {
   e.waitUntil(
