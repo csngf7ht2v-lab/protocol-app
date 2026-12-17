@@ -1,12 +1,12 @@
-const C = 'protocol-1.16.4';
+const C = 'protocol-1.16.5';
 const shell = new URL('index.html', self.registration.scope).href;
-const fresh = shell + '?release=1.16.4';
+const fresh = shell + '?release=1.16.5';
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(C);
     const page = await fetch(fresh, {cache:'no-store'});
-    if (!page.ok || !(await page.clone().text()).includes('progressTop164')) {
+    if (!page.ok || !(await page.clone().text()).includes('dateSlot165')) {
       throw new Error('Release not ready');
     }
     await cache.addAll(['./manifest.json','./icon.svg']);
@@ -41,7 +41,7 @@ self.addEventListener('fetch', e => {
         if (page.ok && !page.redirected && /text\/html/i.test(page.headers.get('content-type')||'')) {
           const html = await page.clone().text();
           const v = html.match(/PROTOCOL<span[^>]*>\s*\/\s*(\d+)\.(\d+)/);
-          if (v && (+v[1]>1 || (+v[1]===1 && (+v[2]>16 || (+v[2]===16 && html.includes("progressTop164")))))) {
+          if (v && (+v[1]>1 || (+v[1]===1 && (+v[2]>16 || (+v[2]===16 && html.includes("dateSlot165")))))) {
             await cache.put(shell,page.clone()).catch(()=>{});
             return page;
           }
