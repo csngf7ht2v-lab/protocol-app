@@ -1,6 +1,6 @@
 <!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101110"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.svg"><title>PROTOCOL</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101110;color:#f3f4f0;font:16px -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:600px;margin:auto;padding:24px 16px 110px}header{display:flex;justify-content:space-between;align-items:center}h1{letter-spacing:3px;font-size:24px;color:#c5ff38}h2{font-size:22px}h3{font-size:17px}small,.muted{color:#a4a79f}section{background:#1c1e1b;border:1px solid #30332d;border-radius:20px;padding:16px;margin:12px 0}button,input,select{font:inherit;border:1px solid #41463b;border-radius:12px;padding:12px;background:#252824;color:white;min-width:0}button{cursor:pointer}button.primary{background:#c5ff38;color:#101110;border:0;font-weight:700}form{display:grid;gap:10px}label{display:grid;gap:5px;color:#bdc1b8}input{width:100%}nav{position:fixed;bottom:0;left:0;right:0;background:#191b18;display:flex;justify-content:center;padding:8px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #333}nav button{flex:1;max-width:120px;border:0;background:none;font-size:11px;padding:8px 2px;color:#aaa}nav button.active{color:#c5ff38}nav b{display:block;font-size:20px;margin-bottom:5px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.big{font-size:42px;font-weight:800;color:#c5ff38}progress{width:100%;height:10px;accent-color:#c5ff38}.item{border-bottom:1px solid #343730;padding:12px 0;overflow-wrap:anywhere}.item:last-child{border:0}.item button{padding:7px 10px}.check{accent-color:#c5ff38;width:23px;height:23px}.danger{color:#ff9999}.wide{width:100%}svg{width:100%;height:auto}input[type=date]{color-scheme:dark}
-progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;background:#363b32;overflow:hidden}progress::-webkit-progress-bar{background:#363b32;border-radius:10px}progress::-webkit-progress-value{background:#c5ff38;border-radius:10px}progress::-moz-progress-bar{background:#c5ff38}.reset{border:1px solid #a44;background:#361e1e;color:#ffb5b5}.overdue{color:#ffcc78}.barcode{background:#131611;border:1px solid #41483a;border-radius:14px;padding:12px;margin:12px 0;display:grid;gap:9px}.barcode h3,.barcode p{margin:0}.barcode video{width:100%;max-height:280px;object-fit:cover;border-radius:10px}[hidden]{display:none!important}main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}header{position:sticky;top:0;z-index:5;background:#101110;padding:8px 0}#menuToggle{font-size:26px;color:#c5ff38;line-height:1}#menuShade{position:fixed;inset:0;background:#0009;z-index:20}#drawer{position:fixed;right:0;top:0;bottom:0;width:min(86vw,340px);background:#191b18;z-index:21;padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));overflow:auto;border-left:1px solid #41463b}#drawer nav{position:static;display:grid;gap:8px;border:0;padding:12px 0}#drawer nav button{max-width:none;text-align:left;font-size:17px;padding:14px;display:flex;align-items:center;gap:14px}#drawer nav b{margin:0;width:28px;text-align:center}#drawer nav button.active{background:#303a20}body.menuOpen{overflow:hidden}.calcChoice{display:flex;align-items:center;gap:12px;text-align:left;margin:10px 0;padding:16px}.calcChoice span:nth-child(2){flex:1}.calcIcon{color:#c5ff38;font-size:24px}.calcChoice small{font-size:13px}.calcBlock{border:1px solid #41463b;border-radius:14px;padding:12px;margin:12px 0;display:grid;gap:10px}#preview{margin:2px 0;display:grid;gap:7px;font-size:14px;line-height:1.45}#preview strong{color:#c5ff38;font-size:16px}.recent13 summary{cursor:pointer;padding:6px 0}.recent13 button{display:grid;gap:4px;text-align:left;margin-top:8px;overflow-wrap:anywhere}.edit13{overflow-wrap:anywhere;min-width:0}.edit13 button{margin-top:8px;color:#c5ff38;font-size:14px}#food select:disabled{opacity:1;color:#c5ff38;-webkit-text-fill-color:#c5ff38}#result15 textarea,#photo15 textarea{font:inherit;resize:vertical;border:1px solid #41463b;border-radius:12px;color:white;background:#252824;padding:12px;width:100%}#photo15 img{width:100%;max-height:260px;object-fit:contain;border-radius:14px}#photo15 summary,#result15 summary{cursor:pointer;padding:12px 0;color:#c5ff38}#photo15 details label{margin:10px 0}#photo15 small,#result15 small{line-height:1.45}#result15{scroll-margin-top:90px}#result15 h3{margin:10px 0 0}.ingredient15,.parts15{display:grid;gap:8px;align-items:end;grid-template-columns:minmax(0,1fr) 82px 44px}.ingredient15 label,#result15 .grid label{min-width:0;font-size:14px}.ingredient15 input,#result15 .grid input{font-size:16px;padding:12px 8px}.ingredient15 button{min-height:44px}.parts15{grid-template-columns:repeat(4,1fr)}.parts15 button{padding:12px 2px}.parts15 [aria-pressed=true]{color:#c5ff38;border-color:#c5ff38;background:#303a20}#full15,#portion15{line-height:1.55;padding:10px 0}#portion15{font-weight:700;color:#c5ff38}#photo15 button:disabled,#result15 button:disabled{opacity:.5}#photo15 label,#scan15,#review15,#rows15{min-width:0;overflow-wrap:anywhere}.talk16{display:flex;align-items:center;gap:6px;min-width:0}.talk16 textarea{min-width:0;font-size:16px!important}.talk16 button{min-width:44px;height:46px;padding:0;font-size:19px}#send16{font-size:23px}#log16{white-space:pre-wrap;max-height:200px;overflow:auto;overflow-wrap:anywhere;font-size:15px}#note15,#msg16{overflow-wrap:anywhere}#msg16:empty{display:none}#undo16{justify-self:start;font-size:14px;color:#c5ff38}</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div class="row"><button id="prev" aria-label="Попередній день">‹</button><input type="date" id="date"><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;background:#363b32;overflow:hidden}progress::-webkit-progress-bar{background:#363b32;border-radius:10px}progress::-webkit-progress-value{background:#c5ff38;border-radius:10px}progress::-moz-progress-bar{background:#c5ff38}.reset{border:1px solid #a44;background:#361e1e;color:#ffb5b5}.overdue{color:#ffcc78}.barcode{background:#131611;border:1px solid #41483a;border-radius:14px;padding:12px;margin:12px 0;display:grid;gap:9px}.barcode h3,.barcode p{margin:0}.barcode video{width:100%;max-height:280px;object-fit:cover;border-radius:10px}[hidden]{display:none!important}main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}header{position:sticky;top:0;z-index:5;background:#101110;padding:8px 0}#menuToggle{font-size:26px;color:#c5ff38;line-height:1}#menuShade{position:fixed;inset:0;background:#0009;z-index:20}#drawer{position:fixed;right:0;top:0;bottom:0;width:min(86vw,340px);background:#191b18;z-index:21;padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));overflow:auto;border-left:1px solid #41463b}#drawer nav{position:static;display:grid;gap:8px;border:0;padding:12px 0}#drawer nav button{max-width:none;text-align:left;font-size:17px;padding:14px;display:flex;align-items:center;gap:14px}#drawer nav b{margin:0;width:28px;text-align:center}#drawer nav button.active{background:#303a20}body.menuOpen{overflow:hidden}.calcChoice{display:flex;align-items:center;gap:12px;text-align:left;margin:10px 0;padding:16px}.calcChoice span:nth-child(2){flex:1}.calcIcon{color:#c5ff38;font-size:24px}.calcChoice small{font-size:13px}.calcBlock{border:1px solid #41463b;border-radius:14px;padding:12px;margin:12px 0;display:grid;gap:10px}#preview{margin:2px 0;display:grid;gap:7px;font-size:14px;line-height:1.45}#preview strong{color:#c5ff38;font-size:16px}.recent13 summary{cursor:pointer;padding:6px 0}.recent13 button{display:grid;gap:4px;text-align:left;margin-top:8px;overflow-wrap:anywhere}.edit13{overflow-wrap:anywhere;min-width:0}.edit13 button{margin-top:8px;color:#c5ff38;font-size:14px}#food select:disabled{opacity:1;color:#c5ff38;-webkit-text-fill-color:#c5ff38}#result15 textarea,#photo15 textarea{font:inherit;resize:vertical;border:1px solid #41463b;border-radius:12px;color:white;background:#252824;padding:12px;width:100%}#photo15 img{width:100%;max-height:260px;object-fit:contain;border-radius:14px}#photo15 summary,#result15 summary{cursor:pointer;padding:12px 0;color:#c5ff38}#photo15 details label{margin:10px 0}#photo15 small,#result15 small{line-height:1.45}#result15{scroll-margin-top:90px}#result15 h3{margin:10px 0 0}.ingredient15,.parts15{display:grid;gap:8px;align-items:end;grid-template-columns:minmax(0,1fr) 82px 44px}.ingredient15 label,#result15 .grid label{min-width:0;font-size:14px}.ingredient15 input,#result15 .grid input{font-size:16px;padding:12px 8px}.ingredient15 button{min-height:44px}.parts15{grid-template-columns:repeat(4,1fr)}.parts15 button{padding:12px 2px}.parts15 [aria-pressed=true]{color:#c5ff38;border-color:#c5ff38;background:#303a20}#full15,#portion15{line-height:1.55;padding:10px 0}#portion15{font-weight:700;color:#c5ff38}#photo15 button:disabled,#result15 button:disabled{opacity:.5}#photo15 label,#scan15,#review15,#rows15{min-width:0;overflow-wrap:anywhere}.talk16{display:flex;align-items:center;gap:6px;min-width:0}.talk16 textarea{min-width:0;font-size:16px!important}.talk16 button{min-width:44px;height:46px;padding:0;font-size:19px}#send16{font-size:23px}#log16{white-space:pre-wrap;max-height:200px;overflow:auto;overflow-wrap:anywhere;font-size:15px}#note15,#msg16{overflow-wrap:anywhere}#msg16:empty{display:none}#undo16{justify-self:start;font-size:14px;color:#c5ff38}.voice161{display:flex;gap:6px;flex-wrap:wrap}.voice161 small{flex-basis:100%}.voice161 button{padding:10px;font-size:15px}</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.1</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div class="row"><button id="prev" aria-label="Попередній день">‹</button><input type="date" id="date"><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 const defaults=()=>({goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
 let state;try{state=JSON.parse(localStorage.getItem(key))||defaults()}catch{state=defaults()}let date=today(),tab=0;
@@ -192,8 +192,10 @@ function photoPanel15(){
         <button type="button" id="clear16" hidden>Прибрати фото</button>
         <label for="text15">Розкажи про свою страву</label>
         <div class="talk16"><textarea id="text15" rows="3" maxlength="700" placeholder="Круасан із куркою, сиром і часниковим соусом"></textarea><button type="button" aria-label="Продиктувати опис" data-mic16="text15">🎙</button></div>
+        <div hidden id="mainVoice161" class="voice161"><small role="status"></small><button type="button" data-transcribe hidden class="primary">Розшифрувати</button><button type="button" data-cancel hidden>Скасувати</button></div>
         <details><summary>Додаткові параметри</summary>
           ${[['Приготування','Аерогриль','Сковорода','Духовка','Варіння','Гриль'],['Олія','Без олії','З олією','Кількість олії невідома'],['Де приготовано','Вдома','Кафе','Ресторан','Фастфуд']].map(([title,...opts])=>'<label>'+title+'<select data-option16><option value="">Не вказано</option>'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select></label>').join('')}
+          <label>Голосовий ввід<select id="mode161"><option value="audio">Запис для OpenAI · платно</option><option value="browser">Диктування браузера</option></select></label>
           <label>Мова диктування<select id="lang16"><option value="uk-UA">Українська</option><option value="ru-RU">Російська</option></select></label>
           <label>Діаметр тарілки, см<input type="number" id="size15" min="5" max="100" step="any" inputmode="decimal"></label>
           <label>Та сама тарілка збоку<input id="side15" type="file" accept="image/*"></label>
@@ -212,6 +214,7 @@ function photoPanel15(){
         <small id="note15" aria-live="polite"></small>
         <details id="history16" hidden><summary>Історія діалогу</summary><div id="log16"></div></details>
         <div class="talk16"><textarea id="reply16" aria-label="Уточнити склад" rows="2" maxlength="800" placeholder="Уточнити склад…"></textarea><button type="button" aria-label="Продиктувати уточнення" data-mic16="reply16">🎙</button><button type="button" class="primary" id="send16" aria-label="Надіслати уточнення">↑</button></div>
+        <div hidden id="chatVoice161" class="voice161"><small role="status"></small><button type="button" data-transcribe hidden class="primary">Розшифрувати</button><button type="button" data-cancel hidden>Скасувати</button></div>
         <small>↑ Платний запит до AI · склад і діалог без фото</small>
         <small id="msg16" role="status"></small>
         <button type="button" hidden id="undo16">Скасувати уточнення</button>
@@ -287,7 +290,7 @@ function bindPlate15(){
       const x=items[i],k=x.k*x.grams/100;
       row.querySelector('summary').textContent='КБЖВ на 100 г'+(Number.isFinite(k)?' · у порції ≈ '+fmt(k)+' ккал':'');
     });
-    $('save15').disabled=!t||!$('name15').value.trim()||busy;
+    $('save15').disabled=!t||!$('name15').value.trim()||busy||!!listening;
     $('full15').textContent=t?'Уся страва ≈ '+fmt(t.full.grams)+' г · '+macros16(t.full):'Перевір назви, вагу, КБЖВ та відсоток порції.';
     $('portion15').textContent=t?'З’їдено ≈ '+t.portion.grams+' г · '+macros16(t.portion):'';
     return t
@@ -332,30 +335,113 @@ function bindPlate15(){
   function forgetUndo16(){snapshot=null;undo.hidden=true}
   review.addEventListener('input',e=>{if(e.target!==chat)forgetUndo16()});
   review.addEventListener('click',e=>{if(e.target.closest('#add15,.danger,[data-pct]'))forgetUndo16()});
-  const voice=window.SpeechRecognition||window.webkitSpeechRecognition;
-  for(const b of document.querySelectorAll('[data-mic16]')){
-    const field=$(b.dataset.mic16);
-    b.onclick=()=>{
-      if(busy)return;
-      const inform=t=>{if(field===chat)msg.textContent=t;else say(t)};
-      const fallback=()=>{field.focus();inform('Натисни мікрофон на клавіатурі, щоб продиктувати текст.')};
-      if(!voice)return fallback();
-      if(listening){listening.stop();return}
-      try{
-        const rec=new voice();listening=rec;
-        rec.lang=$('lang16').value;
-        rec.onend=()=>{b.textContent='🎙';listening=null};
-        rec.onerror=()=>{rec.onend();fallback()};
-        rec.onresult=e=>{
-          if(!field.isConnected||busy)return;
-          field.value=(field.value.trim()+' '+e.results[0][0].transcript).trim().slice(0,800);
-          inform('');field.dispatchEvent(new Event('input',{bubbles:true}))
-        };
-        rec.start();b.textContent='■'
-      }catch{listening=null;fallback()}
-    }
-  }
+  const nativeVoice=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const micButtons=Array.from(document.querySelectorAll('[data-mic16]'));
+  const recorderType=()=>['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder?.isTypeSupported?.(t));
+  const canRecord=!!(navigator.mediaDevices?.getUserMedia && recorderType());
+  const mode=$('mode161');
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+  mode.value=canRecord&&(ios||!nativeVoice)?'audio':'browser';
   if(navigator.language.startsWith('ru'))$('lang16').value='ru-RU';
+  function beginVoice161(b){
+    if(busy)return;
+    if(listening){listening.stop();return}
+    const field=$(b.dataset.mic16),panel=$(field===chat?'chatVoice161':'mainVoice161');
+    const info=panel.querySelector('small'),cancel=panel.querySelector('[data-cancel]'),send=panel.querySelector('[data-transcribe]');
+    let rec,stream,timer,ctl,observer,closed=false,got=false;
+    const active=()=>!closed&&field.isConnected;
+    const tracks=()=>stream?.getTracks().forEach(t=>t.stop());
+    const op={stop(){if(rec)try{rec.stop()}catch{finish('Запис зупинено.')}}};
+    const restricted=[...micButtons.filter(x=>x!==b),$('send16'),$('analyze15'),$('save15'),mode,$('lang16')].filter(x=>!x.disabled);
+    const hide=()=>{if(document.hidden)finish('Диктування зупинено.')};
+    function finish(message=''){
+      if(closed)return;
+      closed=true;clearTimeout(timer);observer?.disconnect();ctl?.abort();
+      document.removeEventListener('visibilitychange',hide);
+      try{if(rec?.state==='recording')rec.stop();else rec?.abort?.()}catch{}
+      tracks();listening=null;
+      b.disabled=false;b.textContent='🎙';b.setAttribute('aria-label',b.dataset.label);
+      for(const x of restricted)x.disabled=false;
+      cancel.hidden=send.hidden=true;send.onclick=cancel.onclick=null;
+      info.textContent=message;panel.hidden=!message;
+      if(review.isConnected&&!result.hidden)refresh();
+    }
+    function put(text){
+      if(!active())return;
+      const full=(field.value.trim()+' '+text).trim();
+      field.value=full.slice(0,field.maxLength);
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      finish(full.length>field.maxLength?'Текст скорочено. Перевір останні слова.':'Перевір текст перед надсиланням.');
+    }
+    function failed(reason){
+      if(!active())return;
+      if(canRecord&&mode.value==='browser'){
+        mode.value='audio';finish(reason+' Натисни 🎙 ще раз для запису з розшифруванням.');
+      }else finish(reason+' Можна скористатися мікрофоном на клавіатурі.');
+    }
+    listening=op;for(const x of restricted)x.disabled=true;
+    b.dataset.label=b.getAttribute('aria-label');b.setAttribute('aria-label','Зупинити запис');
+    b.textContent='■';panel.hidden=false;cancel.hidden=false;send.hidden=true;
+    info.textContent='Відкриваємо мікрофон…';cancel.onclick=()=>finish();
+    document.addEventListener('visibilitychange',hide);
+    observer=new MutationObserver(()=>{if(!field.isConnected)finish()});
+    observer.observe(document.body,{childList:true,subtree:true});
+    timer=setTimeout(()=>finish('Час очікування вичерпано.'),60000);
+    if(mode.value==='browser'){
+      if(!nativeVoice)return failed('Браузер не підтримує диктування.');
+      try{
+        rec=new nativeVoice();rec.lang=$('lang16').value;
+        rec.onstart=()=>{if(active())info.textContent='Слухаю… Натисни ■, щоб завершити.'};
+        rec.onresult=e=>{const text=e.results[0][0].transcript.trim();if(text){got=true;put(text)}};
+        rec.onerror=e=>failed(e.error==='not-allowed'?'Немає дозволу на диктування.':e.error==='no-speech'?'Не чути голосу.':'Браузер не розпізнав мову.');
+        rec.onend=()=>{if(!got)failed('Не вдалося отримати текст.')};
+        rec.start();
+      }catch{failed('Диктування недоступне.')}
+      return
+    }
+    if(!canRecord)return failed('Запис аудіо недоступний.');
+    async function record(){
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+        if(!active()){tracks();return}
+        const mimeType=recorderType(),chunks=[];
+        rec=new MediaRecorder(stream,{mimeType,audioBitsPerSecond:64000});
+        rec.ondataavailable=e=>{if(active()&&e.data.size)chunks.push(e.data)};
+        rec.onerror=()=>failed('Помилка запису.');
+        rec.onstop=()=>{
+          tracks();clearTimeout(timer);
+          if(!active())return;
+          const audio=new Blob(chunks,{type:mimeType.split(';')[0]});
+          if(audio.size<500||audio.size>1500000)return failed('Запиши коротку фразу ще раз.');
+          b.disabled=true;b.textContent='🎙';
+          info.textContent='Передати запис через PROTOCOL до OpenAI? Розшифрування платне, 1 запит зі спільного ліміту.';
+          send.hidden=false;
+          send.onclick=async()=>{
+            if(!active()||send.disabled)return;
+            const token=pushCredential()||sessionKey||(prompt('Введи ADMIN_TOKEN сервера PROTOCOL.')||'').trim();
+            if(!token)return finish('Потрібен ключ доступу.');
+            send.disabled=true;info.textContent='Розпізнаємо голос…';
+            ctl=new AbortController();timer=setTimeout(()=>ctl.abort(),46000);
+            try{
+              const r=await fetch(PUSH_URL+'/transcribe?lang='+$('lang16').value.slice(0,2),{
+                method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':audio.type},body:audio,signal:ctl.signal
+              });
+              const d=await r.json().catch(()=>({}));
+              if(!active())return;
+              if(r.ok&&d.text){sessionKey=token;put(d.text);return}
+              if(r.status===401)sessionKey='';
+              failed(r.status===404?'Онови сервер до 2.2.1.':r.status===422?'Не чути голосу.':r.status===429?'Ліміт AI вичерпано.':r.status===401?'Перевір ключ доступу.':'Помилка розпізнавання ('+(d.upstreamStatus||r.status)+').');
+            }catch{failed('Не вдалося отримати текст.')}
+            finally{send.disabled=false}
+          }
+        };
+        rec.start();info.textContent='Запис до 30 с · натисни ■, щоб завершити.';
+        clearTimeout(timer);timer=setTimeout(()=>op.stop(),30000);
+      }catch(e){failed(e.name==='NotAllowedError'?'Дозволь доступ до мікрофона.':'Мікрофон недоступний.')}
+    }
+    record()
+  }
+  for(const b of micButtons)b.onclick=()=>beginVoice161(b);
   const describe16=()=>[$('text15').value.trim(),...Array.from(form.querySelectorAll('[data-option16]'),el=>el.value)].filter(Boolean).join('. ');
   form.onsubmit=e=>{e.preventDefault();send16(false)};
   $('send16').onclick=()=>send16(true);
@@ -399,7 +485,7 @@ function bindPlate15(){
     finally{clearTimeout(timer);busy=false;for(const el of controls)el.disabled=false;if(form.isConnected&&!result.hidden)refresh()}
   }
   review.onsubmit=e=>{
-    e.preventDefault();if(busy||!review.isConnected)return;
+    e.preventDefault();if(busy||listening||!review.isConnected)return;
     const t=refresh();if(!t||$('save15').disabled)return;
     if(chat.value.trim()&&!confirm("Зберегти без ненадісланого уточнення?"))return;
     if(status.textContent&&!confirm('Зберегти попередню оцінку без повторного аналізу?'))return;
