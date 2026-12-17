@@ -16,6 +16,10 @@
   "env": {
     "test": {
       "name": "protocol-push-test",
+      "preview_urls": false,
+      "vars": {
+        "TEST_LOGIN_ENABLED": "1"
+      },
       "d1_databases": [
         {
           "binding": "DB",
