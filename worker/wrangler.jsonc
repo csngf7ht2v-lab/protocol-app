@@ -1,0 +1,16 @@
+{
+  "name": "protocol-push",
+  "main": "index.js",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "protocol-db",
+      "database_id": "63806410-a95e-45c1-9746-398e448d829e"
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  }
+}
