@@ -8,7 +8,7 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 #dateText166{display:none}
 #progressTop164:not([hidden])+#dayBar163 #dateText166{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1.25;font-weight:500;font-size:clamp(14px,4vw,16px);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 #progressTop164:not([hidden])+#dayBar163 #date{opacity:0;cursor:pointer;z-index:1}
-#progressTop164:not([hidden])+#dayBar163 #date::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}.meal167{padding:0;overflow:hidden;margin:10px 0}.mealHead167{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:5px 12px;text-align:left;background:transparent;border:0;padding:16px;color:inherit}.mealHead167 strong,.entry167{overflow-wrap:anywhere}.mealHead167 span{color:var(--ui21,#c5ff38);font-weight:600;font-variant-numeric:tabular-nums}.mealHead167 small{grid-column:1/-1;line-height:1.45}.mealHead167::after{content:'';grid-column:3;grid-row:1;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-bottom:4px}.mealHead167[aria-expanded=true]::after{transform:rotate(225deg);margin:4px 0 0}.mealList167{padding:0 16px}.entry167,.mealList167 p{margin:0;padding:14px 0;border-top:1px solid var(--ui10,#343730)}.entry167 small{display:block;line-height:1.5;margin:5px 0 9px}.tools167{display:flex;gap:8px;flex-wrap:wrap}.tools167 button{padding:6px 10px;min-width:44px;min-height:44px;font-size:19px}.tools167 button:first-child{margin-right:auto;font-size:14px;color:var(--ui21,#c5ff38)}</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.7</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+#progressTop164:not([hidden])+#dayBar163 #date::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}.meal167{padding:0;overflow:hidden;margin:10px 0}.mealHead167{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:5px 12px;text-align:left;background:transparent;border:0;padding:16px;color:inherit}.mealHead167 strong,.entry167{overflow-wrap:anywhere}.mealHead167 span{color:var(--ui21,#c5ff38);font-weight:600;font-variant-numeric:tabular-nums}.mealHead167 small{grid-column:1/-1;line-height:1.45}.mealHead167::after{content:'';grid-column:3;grid-row:1;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-bottom:4px}.mealHead167[aria-expanded=true]::after{transform:rotate(225deg);margin:4px 0 0}.mealList167{padding:0 16px}.entry167,.mealList167 p{margin:0;padding:14px 0;border-top:1px solid var(--ui10,#343730)}.entry167 small{display:block;line-height:1.5;margin:5px 0 9px}.tools167{display:flex;gap:8px;flex-wrap:wrap}.tools167 button{padding:6px 10px;min-width:44px;min-height:44px;font-size:19px}.tools167 button:first-child{margin-right:auto;font-size:14px;color:var(--ui21,#c5ff38)}.merge168,.parts168 summary{color:var(--ui21,#c5ff38);font-size:15px;cursor:pointer;min-height:44px;padding:11px 0}.merge168{border:0;background:transparent;display:block;width:100%;text-align:left;border-top:1px solid var(--ui10,#343730);border-radius:0}.parts168{margin-bottom:8px}.parts168 div{padding:6px 0}.parts168 small,.choose168 small{display:block;line-height:1.45;margin-top:4px}.choose168{padding:0 0 16px;gap:12px}.choose168 label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;border-top:1px solid var(--ui10,#343730);padding:12px 0 0;overflow-wrap:anywhere;cursor:pointer;color:inherit}.choose168 .check{flex:none;margin:0}.choose168 button:disabled{opacity:.45}.choose168 [aria-live]{font-size:14px}.meal167{scroll-margin-top:96px}</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.8</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 const defaults=()=>({goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
 let state;try{state=JSON.parse(localStorage.getItem(key))||defaults()}catch{state=defaults()}let date=today(),tab=0;
@@ -60,7 +60,7 @@ function unitOf(x){return x.unit==='ml'?'ml':'g'}
 function unitText(x){return unitOf(x)==='ml'?'мл':'г'}
 function qty(x){return n(x.grams)>0?(x.estimated?'≈ ':'')+fmt(x.grams)+' '+unitText(x)+' · ':''}
 function unitSelect(id){return '<label>Одиниця<select name="'+id+'" id="'+id+'"><option value="g">г</option><option value="ml">мл</option></select></label>'}
-function sum16(items){return items.reduce((a,x)=>{for(const k of ['k','p','f','c'])a[k]+=n(x[k]);if(n(x.grams)>0)a[unitOf(x)==='ml'?'ml':'grams']+=n(x.grams);else a.unknown++;return a},{k:0,p:0,f:0,c:0,grams:0,ml:0,unknown:0})}
+function sum16(items){return items.flatMap(x=>parts168(x)||[x]).reduce((a,x)=>{for(const k of ['k','p','f','c'])a[k]+=n(x[k]);if(n(x.grams)>0)a[unitOf(x)==='ml'?'ml':'grams']+=n(x.grams);else a.unknown++;return a},{k:0,p:0,f:0,c:0,grams:0,ml:0,unknown:0})}
 function macros16(t){return fmt(t.k)+' ккал · Б '+fmt(t.p)+' / Ж '+fmt(t.f)+' / В '+fmt(t.c)+' г'}
 function weight16(t){return ([t.grams?fmt(t.grams)+' г':'',t.ml?fmt(t.ml)+' мл':''].filter(Boolean).join(' · ')||'—')+(t.unknown?' · без кількості: '+t.unknown+' зап.':'')}
 let openedMeal167=null;
@@ -86,11 +86,86 @@ function toggleMeal167(button){
   const shift=button.getBoundingClientRect().top-top;
   if(shift<0)window.scrollBy(0,shift);
 }
+function parts168(x){
+  return Array.isArray(x.parts168)&&x.parts168.length>1&&x.parts168.every(p=>p&&typeof p.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(p[k])&&p[k]>=0))?x.parts168:null;
+}
+function merge168(food,indices,title){
+  const name=title.trim(),selected=new Set(indices);
+  if(!name||name.length>100||selected.size<2||selected.size!==indices.length||indices.some(i=>!Number.isInteger(i)||!food[i]))return null;
+  const list=food.filter((_,i)=>selected.has(i));
+  const meal=x=>String(x.meal||'').trim()||'Інше';
+  if(!list.every(x=>meal(x)===meal(list[0])))return null;
+  const parts=list.flatMap(x=>parts168(x)||[x]);
+  const totals=sum16(parts);
+  const group={name,meal:meal(list[0]),mode:'portion',parts168:parts,estimated:parts.some(x=>x.estimated)};
+  for(const key of ['k','p','f','c'])group[key]=Number(totals[key].toFixed(10));
+  if(!totals.unknown&&(!totals.grams||!totals.ml)){
+    group.unit=totals.ml?'ml':'g';
+    group.grams=Number((totals.grams||totals.ml).toFixed(10));
+  }
+  const first=indices.reduce((a,b)=>Math.min(a,b));
+  return food.flatMap((x,i)=>i===first?[group]:selected.has(i)?[]:[x]);
+}
+function split168(i){
+  const x=day().food[i],parts=x&&parts168(x);
+  if(!parts)return;
+  const rows=parts.map(p=>({...p,meal:x.meal}));
+  act(()=>{day().food=day().food.flatMap((p,j)=>i===j?rows:[p])});
+}
+function rename168(i){
+  const x=day().food[i],name=prompt('Назва страви',x.name)?.trim();
+  if(!name)return;
+  if(name.length>100)return alert('Не більше 100 символів.');
+  act(()=>{day().food[i]={...x,name}});
+}
+function groupRow168(x,i){
+  const parts=parts168(x);
+  return '<div class="entry167"><b>'+esc(x.name)+'</b><small>'+qty(x)+macros16(x)+'</small>'+
+    '<details class="parts168"><summary>Склад страви · '+parts.length+'</summary>'+
+    parts.map(p=>'<div>'+esc(p.name)+'<small>'+qty(p)+macros16(p)+'</small></div>').join('')+
+    '<button onclick="split168('+i+')">Роз’єднати на продукти</button></details>'+
+    '<div class="tools167"><button onclick="rename168('+i+')">Перейменувати</button>'+
+    '<button onclick="favorite16('+i+')" aria-label="До обраного">☆</button>'+
+    '<button class="danger" onclick="deleteGroup168('+i+')" aria-label="Видалити страву">×</button></div></div>';
+}
+function deleteGroup168(i){
+  if(confirm('Видалити страву разом з усіма її складниками зі щоденника?'))removeFood(i);
+}
+function select168(button,idx){
+  const box=button.closest('.mealList167'),food=day().food,origin=date;
+  const [meal,entries]=mealGroups167(food)[idx];
+  const form=document.createElement('form');
+  form.className='choose168';
+  form.innerHTML='<div class="row"><strong>Обери продукти</strong><button type="button">Скасувати</button></div>'+
+    entries.map(({x,i})=>'<label><input type="checkbox" class="check" value="'+i+'"><span>'+esc(x.name)+'<small>'+qty(x)+fmt(x.k)+' ккал</small></span></label>').join('')+
+    '<label>Назва страви<input name="title168" required maxlength="100" placeholder="Наприклад, курячий бургер"></label>'+
+    '<small aria-live="polite"></small><button class="primary" type="submit" disabled>Об’єднати</button>';
+  const name=form.elements.title168,info=form.querySelector('[aria-live]'),submit=form.querySelector('[type=submit]');
+  const chosen=()=>Array.from(form.querySelectorAll('input:checked'),el=>Number(el.value));
+  function update(){
+    const ids=chosen(),t=sum16(ids.map(i=>food[i]));
+    info.textContent=ids.length?'Обрано: '+ids.length+' · '+weight16(t)+' · '+macros16(t):'Обери щонайменше два продукти.';
+    submit.disabled=ids.length<2||!name.value.trim();
+  }
+  form.oninput=update;form.onchange=update;
+  form.querySelector('button').onclick=()=>render();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(!form.isConnected||date!==origin||day().food!==food||entries.some(({x,i})=>food[i]!==x))return;
+    const next=merge168(food,chosen(),name.value);
+    if(!next)return;
+    openedMeal167={date,meal};
+    act(()=>{day().food=next});
+    $('list167-'+idx)?.closest?.('.meal167')?.scrollIntoView({block:'nearest'});
+  };
+  box.replaceChildren(form);update()
+}
+
 function diary167(food){
   const cards=mealGroups167(food).map(([meal,entries],idx)=>{
     const t=sum16(entries.map(entry=>entry.x));
     const open=openedMeal167?.date===date&&openedMeal167.meal===meal;
-    const items=entries.map(({x,i})=>
+    const items=entries.map(({x,i})=>parts168(x)?groupRow168(x,i):
       '<div class="entry167"><b>'+esc(x.name)+'</b><small>'+qty(x)+macros16(x)+'</small>'+
       '<div class="tools167"><button onclick="loadDiary13('+i+',true)">Редагувати</button>'+
       '<button onclick="favorite16('+i+')" aria-label="До обраного">☆</button>'+
@@ -100,6 +175,7 @@ function diary167(food){
       '<strong>'+esc(meal)+'</strong><span>'+fmt(t.k)+' ккал</span>'+
       (entries.length?'<small>Б '+fmt(t.p)+' г · Ж '+fmt(t.f)+' г · В '+fmt(t.c)+' г</small>':'')+
       '</button><div class="mealList167" id="list167-'+idx+'"'+(open?'':' hidden')+'>'+
+      (entries.length>=2?'<button type="button" class="merge168" onclick="select168(this,'+idx+')">Об’єднати у страву</button>':'')+
       (items||'<p class="muted">Поки немає записів.</p>')+'</div></section>';
   }).join('');
   return '<div class="diary167"><h3>Щоденник</h3>'+cards+'</div>';
@@ -163,6 +239,16 @@ function resizeFav16(x,amount){
   for(const k of ['k','p','f','c']){
     scaled[k]=x.per100?fmt(n(x.per100[k])*amount/100):fmt(n(x[k])*(amount/base));
     if(!Number.isFinite(scaled[k]))return null;
+  }
+  if(parts168(x)){
+    const factor=amount/base;
+    scaled.parts168=x.parts168.map(p=>{
+      const copy={...p,grams:p.grams*factor};
+      for(const key of ['k','p','f','c'])copy[key]=p[key]*factor;
+      return copy;
+    });
+    const t=sum16(scaled.parts168);
+    for(const key of ['k','p','f','c'])scaled[key]=t[key];
   }
   return scaled;
 }
