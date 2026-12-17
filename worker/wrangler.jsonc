@@ -12,5 +12,21 @@
   ],
   "triggers": {
     "crons": ["* * * * *"]
+  },
+  "env": {
+    "test": {
+      "name": "protocol-push-test",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "protocol-db-test",
+          "database_id": "4f018247-1f90-4937-98b1-66ad58406a93"
+        }
+      ],
+      // Empty list on purpose: without it the test Worker would inherit the production cron.
+      "triggers": {
+        "crons": []
+      }
+    }
   }
 }
