@@ -25,7 +25,7 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 #supp label.row{min-height:44px;gap:6px}
 .suppActions169{display:flex;flex-wrap:wrap;gap:10px}
 .suppActions169 button{flex:1 1 112px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
-</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.9</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.10</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 const defaults=()=>({goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
 let state;try{state=JSON.parse(localStorage.getItem(key))||defaults()}catch{state=defaults()}let date=today(),tab=0;
@@ -409,7 +409,7 @@ function photoPanel15(){
           <img hidden id="picSide15" alt="Фото збоку">
           <button type="button" id="clearSide15" hidden>Прибрати друге фото</button>
         </details>
-        <small>Фото й опис надсилаються до OpenAI після натискання. Кожен запит до AI платний. Вага та КБЖВ орієнтовні.</small>
+        <small>Для стандартної позиції вкажи назву й заклад, наприклад «Чікен Рол з Маку». Збіг у довіднику безкоштовний. Інакше фото й опис отримає OpenAI для платної оцінки.</small>
         <button class="primary" id="analyze15">Оцінити страву</button>
       </form>
       <p id="status15" role="status" class="muted" hidden></p>
@@ -418,6 +418,7 @@ function photoPanel15(){
       <form id="review15">
         <label>Назва страви<input id="name15" required maxlength="100"></label>
         <label>Прийом їжі<select id="meal15">${meals16.map(m=>'<option>'+m+'</option>').join('')}</select></label>
+        <small><strong id="origin1610"></strong> <a id="pdf1610" hidden style="color:var(--ui21,#c5ff38)" target="_blank" rel="noopener noreferrer" href="https://ukraine.mcdonalds.ua/static/restaurants/consist.pdf">Таблиця КБЖВ ↗</a></small>
         <small id="note15" aria-live="polite"></small>
         <details id="history16" hidden><summary>Історія діалогу</summary><div id="log16"></div></details>
         <div class="talk16"><textarea id="reply16" aria-label="Уточнити склад" rows="2" maxlength="800" placeholder="Уточнити склад…"></textarea><button type="button" aria-label="Продиктувати уточнення" data-mic16="reply16">🎙</button><button type="button" class="primary" id="send16" aria-label="Надіслати уточнення">↑</button></div>
@@ -436,6 +437,38 @@ function photoPanel15(){
         <button class="primary" id="save15">Додати до щоденника</button>
       </form>
     </section>`
+}
+// McDonald's Україна, таблиця від 10.12.2026. Вага і КБЖВ на одну порцію.
+const menu1610=[
+ ['Чікен Рол',215,340,19,10,42,'чикенрол|chickenroll'],
+ ['Кремі Барбекю Чікен Рол',210,475,22,23,44,'кремибарбекючикенрол|creamybbqchickenroll'],
+ ['Снек Рол',115,265,14,11,27,'снекрол|снэкрол|snackroll'],
+ ['МакЧікен',180,448,22,18,49,'макчикен|mcchicken'],
+ ['Біг Мак',212,526,27,27,43,'бигмак|bigmac'],
+ ['Чізбургер',108,298,16,13,29,'чизбургер|cheeseburger'],
+ ['Дабл Чізбургер',163,475,26,27,31,'даблчизбургер|двойнойчизбургер|подвийнийчизбургер|doublecheeseburger'],
+ ['Чізбургер з беконом',116,348,16,18,28,'чизбургерзбеконом|чизбургерсбеконом'],
+ ['Філе-о-фіш',130,327,15,14,35,'филеофиш|filetofish'],
+ ['Чікен Джуніор',110,280,9,11,36,'чикенджуниор|chickenjunior'],
+ ['Роял Чізбургер',194,530,32,27,38,'роялчизбургер|royalcheeseburger'],
+ ['Картопля фрі маленька',60,231,3,11,29,'картопляфрималенька|маленькакартопляфри|маленькаякартошкафри|картошкафрималенькая'],
+ ['Картопля фрі середня',90,330,4,16,41,'картопляфрисередня|середнякартопляфри|средняякартошкафри|картошкафрисредняя'],
+ ['Картопля фрі велика',120,434,5,21,54,'картопляфривелика|великакартопляфри|большаякартошкафри|картошкафрибольшая']
+];
+function official1610(description){
+ const norm=s=>s.toLowerCase().replace(/і/g,'и').replace(/[’'®«»“”"‐‑–—-]/g,'').replace(/ролл/g,'рол').replace(/\s+/g,' ').trim();
+ let s=norm(description).replace(/[.!]+$/,'').replace(/^(?:я )?(?:зїв|зїла|съел|съела|купив|купил) /,'').replace(/(?:\. |, )фастфуд$/,'');
+ s=s.replace(/биг мак/g,'бигмак');
+ const brand=/(?:^|[\s,])(?:(?:из|з|у|в|от|from|at) )?(?:макдонал(?:ь)?д[зс](?:а|у|е|и)?|mc ?donalds?|мака|маку|маке|мак)(?=$|[\s,.])/;
+ const hasBrand=brand.test(s);
+ s=s.replace(brand,' ').replace(/\s*[,\.]\s*$/,'').replace(/(?:^|[\s,])(?:украина|україна|україни|украине|украини|ukraine|ua)(?=$|[\s,.])/,' ').replace(/^[.,\s]+|[.,\s]+$/g,'').replace(/^(?:один|одну|1) /,'').replace(/\s/g,'');
+ if(!s||(!hasBrand&&!/^(?:чикенрол|макчикен|бигмак|mcchicken|bigmac|chickenroll)$/.test(s)))return null;
+ const row=menu1610.find(x=>x[6].split('|').includes(s));
+ if(!row)return null;
+ const [name,grams,k,p,f,c]=row;
+ const item={name,grams};
+ for(const [key,v] of Object.entries({k,p,f,c}))item[key]=+(100*v/grams).toFixed(5);
+ return {name:name+' · McDonald’s',items:[item],percent:100,official:true,note:'McDonald’s Україна · '+grams+' г · '+k+' ккал · 10.12.2026'};
 }
 function calcPlate15(items,percent){
   if(!items.length||!(percent>0&&percent<=100))return null;
@@ -540,7 +573,17 @@ function bindPlate15(){
     $('history16').hidden=history.length<2;
     undo.hidden=!snapshot;
   }
+  let origin1610='';
+  function mark1610(source){
+    origin1610=source;
+    $('origin1610').textContent=source==='menu'?'Офіційні дані':source==='manual'?'Змінено вручну':'Оцінка ШІ';
+    $('pdf1610').hidden=source!=='menu';
+  }
+  function modified1610(){mark1610('manual');$('note15').textContent='Перевір оновлений склад і вагу.'}
+  review.addEventListener('input',e=>{if(e.target.id==='name15'||e.target.closest('#rows15'))modified1610()});
+  review.addEventListener('click',e=>{if(e.target.closest('#add15,#rows15 .danger'))modified1610()});
   function show16(d){
+    mark1610(d.official?'menu':d.restoredSource||'ai');
     rows.replaceChildren();d.items.forEach(add);
     $('name15').value=d.name||'Страва';
     $('percent15').value=d.percent??100;
@@ -676,6 +719,13 @@ function bindPlate15(){
     if(edit?!description:(!photos.image&&!$('text15').value.trim()))return report(edit?'Напиши уточнення.':'Додай фото або опиши страву.');
     if(description.length>800)return report('Скороти опис разом із параметрами до 800 символів.');
     if(edit&&(!refresh()||!$('name15').value.trim()||rows.children.length>30))return report('Перевір назву, вагу та КБЖВ. До 30 інгредієнтів.');
+    const match=!edit&&official1610(description);
+    if(match){
+      if(!confirm(match.name+' Україна · '+match.note.split(' · ').slice(1,3).join(' · ')+'\nВикористати стандартну порцію без змін? Фото не аналізуватиметься.'+(result.hidden?'':' Поточну оцінку буде замінено.')))return;
+      history=['Ви · '+description,'Довідник · '+match.note];snapshot=null;
+      chat.value='';msg.textContent='';report('');show16(match);
+      result.scrollIntoView({block:'start'});return;
+    }
     if(!edit&&!result.hidden&&!confirm('Замінити поточну оцінку й правки новим платним аналізом?'))return;
     const token=pushCredential()||sessionKey||(prompt('Введи ADMIN_TOKEN сервера PROTOCOL. Не вводь ключ OpenAI.')||'').trim();
     if(!token)return report('Потрібен ключ доступу до сервера.');
@@ -698,7 +748,7 @@ function bindPlate15(){
       const d=data.dish;
       if(!d?.items?.length||!calcPlate15(d.items,d.percent??100))return report('Не вдалося оцінити страву. Уточни склад.');
       sessionKey=token;
-      snapshot=edit?{...previous,note:$('note15').textContent,history}:null;
+      snapshot=edit?{...previous,restoredSource:origin1610,note:$('note15').textContent,history}:null;
       history=[...(edit?history:[]),'Ви · '+(description||'Фото страви'),'AI · '+(d.note||d.name)].slice(-12);
       chat.value='';msg.textContent='';report('');
       show16(d);
@@ -711,7 +761,7 @@ function bindPlate15(){
     const t=refresh();if(!t||$('save15').disabled)return;
     if(chat.value.trim()&&!confirm("Зберегти без ненадісланого уточнення?"))return;
     if(status.textContent&&!confirm('Зберегти попередню оцінку без повторного аналізу?'))return;
-    const entry={name:$('name15').value.trim(),meal:$('meal15').value,unit:'g',...t.portion,per100:t.per100,estimated:true,ingredients:read(),yield:t.full.grams};
+    const entry={name:$('name15').value.trim(),meal:$('meal15').value,unit:'g',...t.portion,per100:t.per100,estimated:origin1610!=='menu',nutritionSource:origin1610,ingredients:read(),yield:t.full.grams};
     act(()=>{day().food.push(entry);openedMeal167={date,meal:entry.meal};calcMode19='menu';tab=1});window.scrollTo(0,0)
   }
 }
@@ -766,7 +816,7 @@ async function scanLabel(e){
       let count=0;
       for(const k of ['k','p','f','c']){const v=label[k];if(typeof v==='number'&&Number.isFinite(v)&&v>=0){form.elements[k].value=v;count++}}
       form.dataset.aiReview='1';form.dataset.scanUnit=form.elements.unit.value;form.elements.mode.disabled=true;
-      status.textContent='Розпізнано '+count+' із 4 показників на '+basis+'. Перевір цифри й заповни пропуски. Вкажи фактичну кількість.'+(label.packageGrams>0?' Маса упаковки: '+label.packageGrams+' г.':'');
+      status.textContent='Дані з етикетки · Розпізнано '+count+' із 4 показників на '+basis+'. Перевір цифри й заповни пропуски. Вкажи фактичну кількість.'+(label.packageGrams>0?' Маса упаковки: '+label.packageGrams+' г.':'');
     }else{
       status.textContent='Не вдалося підтвердити значення на 100 г або 100 мл. Зроби чіткіше фото або введи дані вручну.';
     }
