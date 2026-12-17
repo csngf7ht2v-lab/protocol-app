@@ -192,6 +192,7 @@ function response(data, status = 200) {
   return Response.json(data, {
     status,
     headers: {
+      "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": ORIGIN,
       "Access-Control-Allow-Methods":
         "GET, POST, OPTIONS",
@@ -432,6 +433,7 @@ function userResponse(data, status = 200) {
   return Response.json(data, {
     status,
     headers: {
+      "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": ORIGIN,
       "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
