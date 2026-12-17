@@ -422,12 +422,187 @@ async function transcribe161(audio, key, lang){
   finally{clearTimeout(timer)}
 }
 
+// ---- Multi-user API (stage 1). Uses tables from migrations/0001_users_and_data.sql.
+// Separate from the ADMIN_TOKEN routes above; those keep working exactly as before.
+const USER_ROUTES = new Set(["/auth/test-login", "/me", "/state"]);
+const SESSION_DAYS = 90;
+const STATE_MAX_BYTES = 1024 * 1024;
+
+function userResponse(data, status = 200) {
+  return Response.json(data, {
+    status,
+    headers: {
+      "Access-Control-Allow-Origin": ORIGIN,
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+const USER_ERRORS = {
+  NOT_FOUND: [404, "Не знайдено."],
+  METHOD_NOT_ALLOWED: [405, "Цей метод не підтримується."],
+  UNAUTHORIZED: [401, "Потрібно увійти в обліковий запис."],
+  BAD_REQUEST: [400, "Некоректний запит."],
+  BAD_TEST_ID: [400, "Некоректний тестовий ідентифікатор."],
+  BAD_STATE: [400, "Дані щоденника пошкоджені або мають неправильний формат."],
+  BAD_VERSION: [400, "Некоректна версія даних."],
+  STATE_TOO_LARGE: [413, "Дані щоденника завеликі."],
+  VERSION_CONFLICT: [409, "Дані вже змінено на іншому пристрої. Онови їх і спробуй ще раз."],
+  SERVER_ERROR: [500, "Помилка сервера. Спробуй пізніше."]
+};
+
+function userError(code, extra = {}) {
+  const [status, message] = USER_ERRORS[code];
+  return userResponse({ error: code, message, ...extra }, status);
+}
+
+async function sha256Hex(text) {
+  const hash = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Reads a JSON body of at most `max` bytes: { value } or { error: "TOO_LARGE" | "BAD_JSON" }.
+async function readJsonBody(request, max) {
+  if (Number(request.headers.get("Content-Length")) > max) return { error: "TOO_LARGE" };
+  if (!request.body) return { error: "BAD_JSON" };
+  const reader = request.body.getReader(), chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel(); return { error: "TOO_LARGE" }; }
+    chunks.push(value);
+  }
+  try { return { value: JSON.parse(new TextDecoder().decode(concat(...chunks))) }; }
+  catch { return { error: "BAD_JSON" }; }
+}
+
+async function sessionUser(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  const match = /^Bearer ([A-Za-z0-9_-]{43,128})$/.exec(auth);
+  if (!match) return null;
+  const row = await env.DB.prepare(`
+    SELECT s.user_id FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ? AND s.expires_at > ? AND u.deleted_at IS NULL
+  `).bind(await sha256Hex(match[1]), Date.now()).first();
+  return row ? row.user_id : null;
+}
+
+async function testLogin(request, env) {
+  // Only for the test environment: production never sets TEST_LOGIN_ENABLED.
+  if (env.TEST_LOGIN_ENABLED !== "1") return userError("NOT_FOUND");
+  if (request.method !== "POST") return userError("METHOD_NOT_ALLOWED");
+  const body = await readJsonBody(request, 4096);
+  if (body.error) return userError("BAD_REQUEST");
+  const data = body.value;
+  const testId = data?.test_id;
+  const deviceId = data?.device_id ?? null;
+  if (typeof testId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(testId) ||
+      (deviceId !== null && (typeof deviceId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(deviceId)))) {
+    return userError("BAD_TEST_ID");
+  }
+  const now = Date.now();
+  const appleSub = "test:" + testId;
+  await env.DB.prepare(`
+    INSERT INTO users (id, apple_sub, created_at) VALUES (?, ?, ?)
+    ON CONFLICT(apple_sub) DO NOTHING
+  `).bind(crypto.randomUUID(), appleSub, now).run();
+  const user = await env.DB.prepare(
+    "SELECT id FROM users WHERE apple_sub = ? AND deleted_at IS NULL"
+  ).bind(appleSub).first();
+  if (!user) return userError("UNAUTHORIZED");
+
+  const token = b64(crypto.getRandomValues(new Uint8Array(32)));
+  const expires = now + SESSION_DAYS * 86400000;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
+    env.DB.prepare(`
+      INSERT INTO sessions (token_hash, user_id, device_id, created_at, expires_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).bind(await sha256Hex(token), user.id, deviceId, now, expires)
+  ]);
+  return userResponse({ ok: true, token, user_id: user.id, expires_at: expires });
+}
+
+async function getState(env, userId) {
+  const row = await env.DB.prepare(
+    "SELECT state_json, version FROM user_state WHERE user_id = ?"
+  ).bind(userId).first();
+  return userResponse(row
+    ? { state_json: row.state_json, version: row.version }
+    : { state_json: "{}", version: 0 });
+}
+
+async function putState(request, env, userId) {
+  // A JSON string of up to 1 MB can grow when escaped inside the request body.
+  const body = await readJsonBody(request, STATE_MAX_BYTES * 2 + 4096);
+  if (body.error) return userError(body.error === "TOO_LARGE" ? "STATE_TOO_LARGE" : "BAD_REQUEST");
+  const data = body.value;
+  const state = data?.state_json, expected = data?.expected_version;
+  if (!Number.isInteger(expected) || expected < 0) return userError("BAD_VERSION");
+  if (typeof state !== "string") return userError("BAD_STATE");
+  if (enc.encode(state).byteLength > STATE_MAX_BYTES) return userError("STATE_TOO_LARGE");
+  try { JSON.parse(state); } catch { return userError("BAD_STATE"); }
+
+  // The check and the write are one statement, so two devices cannot both win.
+  const now = Date.now();
+  const result = expected === 0
+    ? await env.DB.prepare(`
+        INSERT INTO user_state (user_id, state_json, version, updated_at)
+        VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO NOTHING
+      `).bind(userId, state, now).run()
+    : await env.DB.prepare(`
+        UPDATE user_state SET state_json = ?, version = version + 1, updated_at = ?
+        WHERE user_id = ? AND version = ?
+      `).bind(state, now, userId, expected).run();
+  if (result.meta.changes !== 1) {
+    const row = await env.DB.prepare(
+      "SELECT version FROM user_state WHERE user_id = ?"
+    ).bind(userId).first();
+    return userError("VERSION_CONFLICT", { version: row ? row.version : 0 });
+  }
+  return userResponse({ ok: true, version: expected + 1 });
+}
+
+async function deleteUser(env, userId) {
+  // Explicit deletes in one batch; ON DELETE CASCADE in the schema is a second safety net.
+  await env.DB.batch([
+    "sessions", "user_state", "user_ai_usage", "user_push_devices"
+  ].map(table => env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId))
+    .concat(env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId)));
+  return userResponse({ ok: true, deleted: true });
+}
+
+async function handleUserRoute(request, env, path) {
+  try {
+    if (path === "/auth/test-login") return await testLogin(request, env);
+    const userId = await sessionUser(request, env);
+    if (!userId) return userError("UNAUTHORIZED");
+    const method = request.method;
+    if (path === "/me" && method === "GET") return userResponse({ id: userId });
+    if (path === "/me" && method === "DELETE") return await deleteUser(env, userId);
+    if (path === "/state" && method === "GET") return await getState(env, userId);
+    if (path === "/state" && method === "PUT") return await putState(request, env, userId);
+    return userError("METHOD_NOT_ALLOWED");
+  } catch (err) {
+    console.error("PROTOCOL user API error", err?.name, String(err?.message).replace(/https?:\/\/\S+/g, "[URL]"));
+    return userError("SERVER_ERROR");
+  }
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
 
     if (request.method === "OPTIONS") {
-      return response({});
+      return USER_ROUTES.has(path) ? userResponse({}) : response({});
+    }
+
+    if (USER_ROUTES.has(path)) {
+      return handleUserRoute(request, env, path);
     }
 
     if (path === "/") {
