@@ -597,51 +597,77 @@ async function handleUserRoute(request, env, path) {
 
 // ---- AI cost log (2.3.2): one row per OpenAI call. Numbers only: no prompts, photos,
 // texts, dish names or answers are stored. A failed log write never affects the response.
+const AI_LOG_COLUMNS232 = [
+  ["id", "TEXT PRIMARY KEY"],
+  ["created_at", "INTEGER NOT NULL"],
+  ["environment", "TEXT NOT NULL DEFAULT 'unknown'"],
+  ["operation_id", "TEXT NOT NULL"],
+  ["operation_type", "TEXT NOT NULL"],
+  ["call_kind", "TEXT NOT NULL"],
+  ["attempt", "INTEGER NOT NULL DEFAULT 1"],
+  ["model", "TEXT"],
+  ["input_tokens", "INTEGER"],
+  ["output_tokens", "INTEGER"],
+  ["cached_input_tokens", "INTEGER"],
+  ["audio_seconds", "REAL"],
+  ["audio_tokens", "INTEGER"],
+  ["web_search_calls", "INTEGER NOT NULL DEFAULT 0"],
+  ["cache_hit", "INTEGER NOT NULL DEFAULT 0 CHECK (cache_hit IN (0, 1))"],
+  ["duration_ms", "INTEGER"],
+  ["status", "TEXT NOT NULL CHECK (status IN ('ok', 'error'))"],
+  ["error_code", "TEXT"],
+  ["user_id", "TEXT"]
+];
+const AI_LOG_ADDED232 = ["environment", "attempt", "audio_seconds", "audio_tokens", "cache_hit"];
 const AI_LOG_SCHEMA232 = [
-  `CREATE TABLE IF NOT EXISTS ai_call_log (
-    id TEXT PRIMARY KEY,
-    created_at INTEGER NOT NULL,
-    operation_id TEXT NOT NULL,
-    operation_type TEXT NOT NULL,
-    call_kind TEXT NOT NULL,
-    model TEXT,
-    input_tokens INTEGER,
-    output_tokens INTEGER,
-    cached_input_tokens INTEGER,
-    web_search_calls INTEGER NOT NULL DEFAULT 0,
-    duration_ms INTEGER,
-    status TEXT NOT NULL CHECK (status IN ('ok', 'error')),
-    error_code TEXT,
-    user_id TEXT
-  )`,
+  "CREATE TABLE IF NOT EXISTS ai_call_log (" + AI_LOG_COLUMNS232.map(([n, t]) => n + " " + t).join(", ") + ")",
   "CREATE INDEX IF NOT EXISTS ai_call_log_created_at ON ai_call_log(created_at)",
   "CREATE INDEX IF NOT EXISTS ai_call_log_type_created ON ai_call_log(operation_type, created_at)",
-  "CREATE INDEX IF NOT EXISTS ai_call_log_operation ON ai_call_log(operation_id)"
+  "CREATE INDEX IF NOT EXISTS ai_call_log_operation ON ai_call_log(operation_id)",
+  "CREATE INDEX IF NOT EXISTS ai_call_log_env_created ON ai_call_log(environment, created_at)"
 ];
-let aiLogReady232 = null; // table is created once per Worker start
+let aiLogReady232 = null; // table is created (or upgraded) once per Worker start
 function aiLogTable232(env) {
   if (!aiLogReady232) {
-    aiLogReady232 = env.DB.batch(AI_LOG_SCHEMA232.map(sql => env.DB.prepare(sql)))
-      .catch(err => { aiLogReady232 = null; throw err; });
+    aiLogReady232 = (async () => {
+      await env.DB.prepare(AI_LOG_SCHEMA232[0]).run();
+      // A table made from the first copy of 0002 gets only the columns added later.
+      const have = new Set((await env.DB.prepare("PRAGMA table_info(ai_call_log)").all()).results.map(c => c.name));
+      for (const [name, type] of AI_LOG_COLUMNS232) {
+        if (AI_LOG_ADDED232.includes(name) && !have.has(name)) await env.DB.prepare(`ALTER TABLE ai_call_log ADD COLUMN ${name} ${type}`).run();
+      }
+      await env.DB.batch(AI_LOG_SCHEMA232.slice(1).map(sql => env.DB.prepare(sql)));
+    })().catch(err => { aiLogReady232 = null; throw err; });
   }
   return aiLogReady232;
 }
 const tokens232 = v => Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
 
+// production / test: the ENVIRONMENT variable from wrangler.jsonc, else the Worker's address.
+function aiEnvironment232(env, request) {
+  if (env.ENVIRONMENT === "production" || env.ENVIRONMENT === "test") return env.ENVIRONMENT;
+  const host = new URL(request.url).hostname;
+  if (host.startsWith("protocol-push-test.")) return "test";
+  if (host.startsWith("protocol-push.")) return "production";
+  return "unknown";
+}
+
 // One logger per user operation (one HTTP request); every OpenAI call goes through ai.fetch.
-function aiLog232(env, ctx, operationType, userId = null) {
+function aiLog232(env, ctx, operationType, environment, userId = null) {
   const operationId = crypto.randomUUID();
+  let attempts = 0;
   const write = row => {
     const job = (async () => {
       try {
         await aiLogTable232(env);
         await env.DB.prepare(`
-          INSERT INTO ai_call_log (id, created_at, operation_id, operation_type, call_kind, model,
-            input_tokens, output_tokens, cached_input_tokens, web_search_calls, duration_ms,
-            status, error_code, user_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(crypto.randomUUID(), row.started, operationId, operationType, row.kind, row.model,
-          row.input ?? null, row.output ?? null, row.cached ?? null, row.web || 0,
+          INSERT INTO ai_call_log (id, created_at, environment, operation_id, operation_type, call_kind,
+            attempt, model, input_tokens, output_tokens, cached_input_tokens, audio_seconds, audio_tokens,
+            web_search_calls, cache_hit, duration_ms, status, error_code, user_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(crypto.randomUUID(), row.started, environment, operationId, operationType, row.kind,
+          row.attempt, row.model, row.input ?? null, row.output ?? null, row.cached ?? null,
+          row.audioSeconds ?? null, row.audioTokens ?? null, row.web || 0, 0,
           row.duration, row.status, row.error ?? null, userId).run();
       } catch (err) {
         console.error("AI log write failed", err?.name || "Error");
@@ -653,30 +679,33 @@ function aiLog232(env, ctx, operationType, userId = null) {
   return {
     // Same result as fetch(url, init); usage is read from a copy of the response.
     async fetch(kind, model, url, init) {
-      const started = Date.now();
+      const started = Date.now(), attempt = ++attempts;
+      const done = row => write({ started, kind, model, attempt, duration: Date.now() - started, ...row });
       let res;
       try {
         res = await fetch(url, init);
       } catch (err) {
-        write({ started, kind, model, duration: Date.now() - started, status: "error",
-          error: init?.signal?.aborted ? "timeout" : "connection" });
+        done({ status: "error", error: init?.signal?.aborted ? "timeout" : "connection" });
         throw err;
       }
       let copy;
       try { copy = res.clone(); } catch { copy = null; }
-      const done = (row) => write({ started, kind, model, duration: Date.now() - started, ...row });
       if (!copy) {
         done({ status: res.ok ? "ok" : "error", error: res.ok ? null : "http_" + res.status });
         return res;
       }
       copy.json().then(json => {
         const usage = json?.usage || {};
+        const inputDetails = usage.input_tokens_details || usage.input_token_details || usage.prompt_tokens_details || {};
         const completed = json?.status === undefined || json.status === "completed";
+        const seconds = usage.type === "duration" ? usage.seconds : json?.duration;
         done({
           model: typeof json?.model === "string" ? json.model.slice(0, 100) : model,
           input: tokens232(usage.input_tokens ?? usage.prompt_tokens),
           output: tokens232(usage.output_tokens ?? usage.completion_tokens),
-          cached: tokens232(usage.input_tokens_details?.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens),
+          cached: tokens232(inputDetails.cached_tokens),
+          audioSeconds: Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 100) / 100 : null,
+          audioTokens: tokens232(inputDetails.audio_tokens),
           web: Array.isArray(json?.output) ? json.output.filter(o => o?.type === "web_search_call").length : 0,
           status: res.ok && completed ? "ok" : "error",
           error: !res.ok ? "http_" + res.status : completed ? null : "status_" + String(json.status).slice(0, 30)
@@ -690,20 +719,35 @@ function aiLog232(env, ctx, operationType, userId = null) {
   };
 }
 
-// GET /admin/usage-summary: token counts only, no prices. Days are UTC.
-async function usageSummary232(env) {
+// GET /admin/usage-summary[?format=json|csv][&environment=production|test]
+// Aggregates only (no user_id, no request content, no prices). Days are UTC.
+const USAGE_COLUMNS232 = ["operations", "calls", "avg_input_tokens", "max_input_tokens",
+  "avg_output_tokens", "max_output_tokens", "cached_input_tokens", "audio_seconds", "audio_tokens",
+  "web_search_calls", "cache_hits", "error_calls", "operations_with_errors",
+  "avg_total_duration_ms", "max_total_duration_ms"];
+async function usageSummary232(env, url) {
+  const format = url.searchParams.get("format") || "json";
+  const environment = url.searchParams.get("environment");
+  if (!["json", "csv"].includes(format) || (environment !== null && !["production", "test"].includes(environment))) {
+    return response({ error: "Bad request", allowed: { format: ["json", "csv"], environment: ["production", "test"] } }, 400);
+  }
   await aiLogTable232(env);
   const since = Date.now() - 30 * 86400000;
+  const where = environment ? "WHERE environment = ?" : "";
   const ops = `
     WITH ops AS (
-      SELECT operation_id, operation_type, MIN(created_at) AS started,
+      SELECT environment, operation_id, operation_type, MIN(created_at) AS started,
+        MAX(created_at + COALESCE(duration_ms, 0)) - MIN(created_at) AS total_duration_ms,
         COUNT(*) AS calls,
         SUM(COALESCE(input_tokens, 0)) AS input_tokens,
         SUM(COALESCE(output_tokens, 0)) AS output_tokens,
         SUM(COALESCE(cached_input_tokens, 0)) AS cached_input_tokens,
+        SUM(audio_seconds) AS audio_seconds,
+        SUM(audio_tokens) AS audio_tokens,
         SUM(web_search_calls) AS web_search_calls,
+        SUM(cache_hit) AS cache_hits,
         SUM(status = 'error') AS error_calls
-      FROM ai_call_log GROUP BY operation_id, operation_type
+      FROM ai_call_log ${where} GROUP BY environment, operation_id, operation_type
     )`;
   const cols = `
       COUNT(*) AS operations,
@@ -713,24 +757,50 @@ async function usageSummary232(env) {
       ROUND(AVG(output_tokens), 1) AS avg_output_tokens,
       MAX(output_tokens) AS max_output_tokens,
       SUM(cached_input_tokens) AS cached_input_tokens,
+      ROUND(SUM(audio_seconds), 2) AS audio_seconds,
+      SUM(audio_tokens) AS audio_tokens,
       SUM(web_search_calls) AS web_search_calls,
+      SUM(cache_hits) AS cache_hits,
       SUM(error_calls) AS error_calls,
-      SUM(error_calls > 0) AS operations_with_errors`;
+      SUM(error_calls > 0) AS operations_with_errors,
+      ROUND(AVG(total_duration_ms), 1) AS avg_total_duration_ms,
+      MAX(total_duration_ms) AS max_total_duration_ms`;
+  const bind = (stmt, ...extra) => environment ? stmt.bind(environment, ...extra) : extra.length ? stmt.bind(...extra) : stmt;
+  const byDayStmt = bind(env.DB.prepare(`${ops} SELECT date(started / 1000, 'unixepoch') AS day, environment, operation_type, ${cols}
+    FROM ops WHERE started >= ? GROUP BY day, environment, operation_type ORDER BY day, environment, operation_type`), since);
+
+  if (format === "csv") {
+    const rows = (await byDayStmt.all()).results;
+    const head = ["day", "environment", "operation_type", ...USAGE_COLUMNS232];
+    const cell = v => v === null || v === undefined ? "" : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+    const csv = [head, ...rows.map(r => head.map(k => r[k]))].map(r => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    return new Response(csv, { headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="ai-usage-${environment || "all"}-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Access-Control-Allow-Origin": ORIGIN,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Cache-Control": "no-store"
+    } });
+  }
   const [byType, byDay, byModel] = await env.DB.batch([
-    env.DB.prepare(`${ops} SELECT operation_type, ${cols} FROM ops GROUP BY operation_type ORDER BY operation_type`),
-    env.DB.prepare(`${ops} SELECT date(started / 1000, 'unixepoch') AS day, operation_type, ${cols}
-      FROM ops WHERE started >= ? GROUP BY day, operation_type ORDER BY day, operation_type`).bind(since),
-    env.DB.prepare(`SELECT model, COUNT(*) AS calls,
+    bind(env.DB.prepare(`${ops} SELECT environment, operation_type, ${cols} FROM ops
+      GROUP BY environment, operation_type ORDER BY environment, operation_type`)),
+    byDayStmt,
+    bind(env.DB.prepare(`SELECT environment, model, COUNT(*) AS calls,
         SUM(COALESCE(input_tokens, 0)) AS input_tokens,
         SUM(COALESCE(cached_input_tokens, 0)) AS cached_input_tokens,
         SUM(COALESCE(output_tokens, 0)) AS output_tokens,
+        SUM(audio_tokens) AS audio_tokens,
+        ROUND(SUM(audio_seconds), 2) AS audio_seconds,
         SUM(web_search_calls) AS web_search_calls,
         SUM(status = 'error') AS error_calls
-      FROM ai_call_log GROUP BY model ORDER BY model`)
+      FROM ai_call_log ${where} GROUP BY environment, model ORDER BY environment, model`))
   ]);
   return response({
     generated_at: new Date().toISOString(),
-    note: "by_operation_type: all time; by_day: last 30 days, UTC. Tokens are per operation (sum of its calls).",
+    environment: environment || "all",
+    note: "by_operation_type: all time; by_day: last 30 days, UTC. Tokens and total_duration_ms are per operation (all its calls).",
     by_operation_type: byType.results,
     by_day: byDay.results,
     by_model: byModel.results
@@ -775,7 +845,7 @@ export default {
 
       if (path === "/admin/usage-summary") {
         if (request.method !== "GET") return response({ error: "Method not allowed" }, 405);
-        return await usageSummary232(env);
+        return await usageSummary232(env, new URL(request.url));
       }
 
       if (request.method !== "POST") {
@@ -845,7 +915,8 @@ export default {
         }
 
         const ai = aiLog232(env, ctx, voice ? "voice" : !isDish ? "label" :
-          data.previous ? "follow_up" : data.searchMenu ? "menu_search" : data.image ? "dish_photo" : "dish_text");
+          data.previous ? "follow_up" : data.searchMenu ? "menu_search" : data.image ? "dish_photo" : "dish_text",
+          aiEnvironment232(env, request));
         if(voice)return await transcribe161(data,env.OPENAI_API_KEY,new URL(request.url).searchParams.get("lang"),ai);
         if (isDish) return await analyzeDish15(data, env, ai);
 

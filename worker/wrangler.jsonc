@@ -3,6 +3,9 @@
   "main": "index.js",
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
+  "vars": {
+    "ENVIRONMENT": "production"
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -18,7 +21,8 @@
       "name": "protocol-push-test",
       "preview_urls": false,
       "vars": {
-        "TEST_LOGIN_ENABLED": "1"
+        "TEST_LOGIN_ENABLED": "1",
+        "ENVIRONMENT": "test"
       },
       "d1_databases": [
         {
