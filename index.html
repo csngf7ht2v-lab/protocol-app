@@ -25,11 +25,11 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 #supp label.row{min-height:44px;gap:6px}
 .suppActions169{display:flex;flex-wrap:wrap;gap:10px}
 .suppActions169 button{flex:1 1 112px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
-</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.11</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.12</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 const defaults=()=>({goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
 let state;try{state=JSON.parse(localStorage.getItem(key))||defaults()}catch{state=defaults()}let date=today(),tab=0;
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{alert('Не вдалося зберегти дані.')}}, day=()=>state.days[date]??=({food:[],water:0,done:[],weight:null}), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])), n=x=>Number(x)||0, fmt=x=>Math.round(x*10)/10;
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{alert('Не вдалося зберегти дані.');return}cloudSaved1612()}, day=()=>state.days[date]??=({food:[],water:0,done:[],weight:null}), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])), n=x=>Number(x)||0, fmt=x=>Math.round(x*10)/10;
 let cabinetPage163='home';
 function openCabinet163(page){
   cabinetPage163=page;render();window.scrollTo(0,0);
@@ -41,7 +41,7 @@ function cabinHome163(g){
     ['data','Мої дані','Резервна копія та скидання']
   ];
   return '<h2>Особистий кабінет</h2><section class="account163">'+rows.map(([id,title,hint])=>
-    `<button type="button" onclick="openCabinet163('${id}')"><span><strong>${title}</strong><small>${esc(hint)}</small></span><span aria-hidden="true">›</span></button>`).join('')+'</section>';
+    `<button type="button" onclick="openCabinet163('${id}')"><span><strong>${title}</strong><small>${esc(hint)}</small></span><span aria-hidden="true">›</span></button>`).join('')+'</section>'+cloudCabinet1612();
 }
 function appearance163(){
   return `<h2>Налаштування</h2><section class="prefs163">
@@ -897,5 +897,165 @@ async function testPush(){if(!pushEnabled()){showPushStatus('Спочатку у
 async function disablePush(silent=false){if(!silent&&!confirm('Вимкнути всі серверні нагадування?'))return false;clearTimeout(pushTimer);try{let token=pushCredential()||$('pushToken')?.value.trim();await serialPush(async()=>{if(token)await pushRequest('/reset',token,{});else if(pushEnabled())throw Error('Потрібен ключ доступу.');storePush('',false);let reg=await navigator.serviceWorker.getRegistration();let sub=await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe()});localStorage.removeItem(PUSH_KEY);showPushStatus('Push вимкнено.');return true}catch(e){showPushStatus('Не вдалося вимкнути: '+e.message);return false}}
 window.addEventListener('online',()=>syncPush());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pushEnabled())syncPush()});
 
-function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='protocol-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}render();setInterval(reminderTick,15000);document.addEventListener('visibilitychange',reminderTick);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// ---- Cloud sync, hidden test mode (1.16.12). Off unless opened once with ?cloud=test.
+// In normal mode nothing here sends requests or adds anything to the page.
+const CLOUD_URL1612='https://protocol-push-test.ralliane1701.workers.dev';
+const CLOUD_MODE1612='protocol-cloud-mode',CLOUD_AUTH1612='protocol-cloud-auth',CLOUD_DEVICE1612='protocol-cloud-device';
+let cloudTimer1612=null,cloudQueue1612=Promise.resolve(),cloudSeq1612=0,cloudStatus1612='',cloudConflict1612=false;
+function cloudOn1612(){try{return localStorage.getItem(CLOUD_MODE1612)==='test'}catch{return false}}
+function cloudAuth1612(){try{return JSON.parse(localStorage.getItem(CLOUD_AUTH1612))||null}catch{return null}}
+// auth: {token,user,base:version last synced or null,dirty:local changes not yet in the cloud}
+function cloudSetAuth1612(a){try{if(a)localStorage.setItem(CLOUD_AUTH1612,JSON.stringify(a));else localStorage.removeItem(CLOUD_AUTH1612)}catch{}}
+function cloudPatch1612(p){const a=cloudAuth1612();if(a)cloudSetAuth1612({...a,...p})}
+function cloudShow1612(text){cloudStatus1612=text;let el=$('cloudStatus1612');if(!el){el=document.createElement('div');el.id='cloudStatus1612';el.className='muted';el.setAttribute('role','status');el.style.cssText='font-size:12px;text-align:right;margin:-4px 0 4px';document.querySelector('header')?.after(el)}el.textContent=text;const inCab=$('cloudCabStatus1612');if(inCab)inCab.textContent=text}
+function cloudDevice1612(){let id=localStorage.getItem(CLOUD_DEVICE1612);if(!id){id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem(CLOUD_DEVICE1612,id)}return id}
+function cloudSerial1612(fn){const p=cloudQueue1612.then(fn,fn);cloudQueue1612=p.catch(()=>{});return p}
+async function cloudFetch1612(path,opt={}){
+  const a=cloudAuth1612(),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
+  const headers={...(opt.body?{'Content-Type':'application/json'}:{}),...(a?.token&&!opt.noAuth?{Authorization:'Bearer '+a.token}:{})};
+  let res;
+  try{res=await fetch(CLOUD_URL1612+path,{method:opt.method||'GET',headers,body:opt.body?JSON.stringify(opt.body):undefined,signal:ctl.signal,cache:'no-store'})}
+  catch{const e=Error('offline');e.offline=true;throw e}
+  finally{clearTimeout(timer)}
+  let data={};try{data=await res.json()}catch{}
+  if(res.status===401&&!opt.noAuth){cloudSetAuth1612(null);cloudShow1612('Сесія завершилась. Увійди знову.');if(tab===3)render();const e=Error('auth');e.auth=true;throw e}
+  return {status:res.status,ok:res.ok,data};
+}
+// Same rules as importing a backup file.
+function cloudValid1612(x){
+  const validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);
+  return !!x&&typeof x==='object'&&!!x.goals&&!!x.days&&typeof x.days==='object'&&Array.isArray(x.supp)&&Array.isArray(x.foods)&&x.foods.every(validFood)&&
+    Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)&&
+    Object.values(x.days).every(d=>d&&Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))&&
+    x.supp.every(s=>s&&typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string');
+}
+function cloudLocalRaw1612(){try{return localStorage.getItem(key)}catch{return null}}
+function cloudParse1612(raw){try{return raw?JSON.parse(raw):null}catch{return null}}
+// Comparable form: sorted keys, days without any entries dropped.
+function cloudCanon1612(x){
+  if(!x||typeof x!=='object')return JSON.stringify(x??null);
+  const emptyDay=d=>d&&!(d.food||[]).length&&!d.water&&!(d.done||[]).length&&d.weight==null;
+  const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;
+  const days=Object.fromEntries(Object.entries(x.days||{}).filter(([,d])=>!emptyDay(d)));
+  return JSON.stringify(sort({...x,days}));
+}
+function cloudEmpty1612(x){return !x||cloudCanon1612(x)===cloudCanon1612(defaults())}
+// Keep a copy of local data before it is replaced; only the 5 newest copies are kept.
+function cloudBackup1612(){
+  const raw=cloudLocalRaw1612();if(!raw)return true;
+  try{
+    localStorage.setItem('protocol-v1-backup-'+new Date().toISOString(),raw);
+    const old=Object.keys(localStorage).filter(k=>k.startsWith('protocol-v1-backup-')).sort();
+    for(const k of old.slice(0,-5))localStorage.removeItem(k);
+    return true;
+  }catch{return false}
+}
+function cloudApply1612(srv){
+  const x=cloudParse1612(srv.state_json);
+  if(!cloudValid1612(x)){cloudShow1612('Помилка синхронізації');return false}
+  if(!cloudBackup1612()){cloudShow1612('Помилка синхронізації');alert('Не вдалося зберегти резервну копію на пристрої. Дані з хмари не застосовано.');return false}
+  try{localStorage.setItem(key,srv.state_json)}catch{cloudShow1612('Помилка синхронізації');return false}
+  state=x;cloudPatch1612({base:srv.version,dirty:false});render();cloudShow1612('Збережено в хмарі');return true;
+}
+async function cloudUpload1612(expected){
+  const raw=cloudLocalRaw1612()||JSON.stringify(state),seq=cloudSeq1612;
+  const r=await cloudFetch1612('/state',{method:'PUT',body:{state_json:raw,expected_version:expected}});
+  if(r.ok){cloudPatch1612({base:r.data.version,dirty:cloudSeq1612!==seq});cloudShow1612('Збережено в хмарі');if(cloudSeq1612!==seq)cloudSchedule1612();return 'ok'}
+  if(r.status===409)return 'conflict';
+  cloudShow1612('Помилка синхронізації');return 'error';
+}
+function cloudAsk1612(){
+  return new Promise(resolve=>{
+    const box=document.createElement('div');box.id='cloudAsk1612';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
+    box.style.cssText='position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML='<section style="max-width:420px;width:100%"><h3 style="margin-top:0">Дані відрізняються</h3><p class="muted">На цьому пристрої та в хмарі різні дані. Обери, які залишити. Інші буде замінено.</p><button type="button" class="wide" data-pick="device">Залишити дані з пристрою</button><button type="button" class="wide" style="margin-top:10px" data-pick="cloud">Взяти дані з хмари</button></section>';
+    box.onclick=e=>{const pick=e.target?.dataset?.pick;if(pick){box.remove();resolve(pick)}};
+    document.body.append(box);
+  });
+}
+// Server and device both have different data: nothing is replaced until the person chooses.
+async function cloudResolve1612(srv){
+  for(;;){
+    if(cloudCanon1612(cloudParse1612(cloudLocalRaw1612()))===cloudCanon1612(cloudParse1612(srv.state_json))){cloudPatch1612({base:srv.version,dirty:false});cloudShow1612('Збережено в хмарі');return}
+    cloudConflict1612=true;cloudShow1612('Потрібно обрати дані');
+    const pick=await cloudAsk1612();cloudConflict1612=false;
+    if(pick==='cloud'){cloudApply1612(srv);return}
+    if(await cloudUpload1612(srv.version)!=='conflict')return;
+    srv=(await cloudFetch1612('/state')).data;
+  }
+}
+// first=true right after login: no known shared version yet.
+async function cloudPull1612(first){
+  const a=cloudAuth1612();if(!a?.token||cloudConflict1612)return;
+  cloudShow1612('Синхронізація…');
+  const r=await cloudFetch1612('/state');
+  if(!r.ok){cloudShow1612('Помилка синхронізації');return}
+  const srv=r.data,local=cloudParse1612(cloudLocalRaw1612());
+  if(first||a.base==null||srv.version===0){
+    if(srv.version===0){if(cloudEmpty1612(local)){cloudPatch1612({base:0,dirty:false});cloudShow1612('Збережено в хмарі');return}await cloudUpload1612(0)==='conflict'&&await cloudPull1612(true);return}
+    if(cloudEmpty1612(local)){cloudApply1612(srv);return}
+    return cloudResolve1612(srv);
+  }
+  if(srv.version===a.base){if(a.dirty){const out=await cloudUpload1612(a.base);if(out==='conflict')return cloudResolve1612((await cloudFetch1612('/state')).data)}else cloudShow1612('Збережено в хмарі');return}
+  if(!a.dirty){cloudApply1612(srv);return}
+  return cloudResolve1612(srv);
+}
+function cloudRun1612(fn){return cloudSerial1612(async()=>{try{await fn()}catch(e){if(e.offline)cloudShow1612("Немає зв'язку");else if(!e.auth)cloudShow1612('Помилка синхронізації')}})}
+// After a local save: send straight away with the last synced version; 409 means another device saved first.
+async function cloudPush1612(){
+  const a=cloudAuth1612();if(!a?.token||cloudConflict1612)return;
+  if(a.base==null)return cloudPull1612(true);
+  if(!a.dirty)return;
+  const out=await cloudUpload1612(a.base);
+  if(out==='conflict')return cloudResolve1612((await cloudFetch1612('/state')).data);
+}
+function cloudSchedule1612(){clearTimeout(cloudTimer1612);cloudTimer1612=setTimeout(()=>cloudRun1612(cloudPush1612),2000)}
+// Called after every successful local save.
+function cloudSaved1612(){
+  if(!cloudOn1612())return;
+  const a=cloudAuth1612();if(!a?.token)return;
+  cloudSeq1612++;if(!a.dirty)cloudPatch1612({dirty:true});cloudSchedule1612();
+}
+async function cloudLogin1612(){
+  const id=$('cloudId1612')?.value.trim()||'';
+  if(!/^[A-Za-z0-9_-]{1,64}$/.test(id))return alert('Тестовий ID: від 1 до 64 символів, лише латинські літери, цифри, «-» та «_».');
+  await cloudRun1612(async()=>{
+    cloudShow1612('Вхід…');
+    const r=await cloudFetch1612('/auth/test-login',{method:'POST',body:{test_id:id,device_id:cloudDevice1612()},noAuth:true});
+    if(!r.ok){cloudShow1612(r.status===404?'Тестовий вхід вимкнено на сервері.':'Не вдалося увійти.');return}
+    cloudSetAuth1612({token:r.data.token,user:r.data.user_id,base:null,dirty:false});
+    render();await cloudPull1612(true);
+  });
+  if(tab===3)render();
+}
+function cloudLogout1612(){if(!confirm('Вийти з облікового запису? Дані на цьому пристрої залишаться.'))return;clearTimeout(cloudTimer1612);cloudSetAuth1612(null);cloudShow1612('Ви вийшли з облікового запису.');render()}
+async function cloudDelete1612(){
+  if(!confirm('Видалити обліковий запис і всі дані в хмарі? Дані на цьому пристрої залишаться.'))return;
+  clearTimeout(cloudTimer1612);
+  await cloudSerial1612(async()=>{
+    try{const r=await cloudFetch1612('/me',{method:'DELETE'});if(!r.ok){cloudShow1612('Помилка синхронізації');return alert('Не вдалося видалити обліковий запис. Спробуй пізніше.')}}
+    catch(e){if(e.auth)return;cloudShow1612(e.offline?"Немає зв'язку":'Помилка синхронізації');return alert('Не вдалося видалити обліковий запис. Перевір зʼєднання.')}
+    cloudSetAuth1612(null);cloudShow1612('Обліковий запис видалено.');alert('Обліковий запис і дані в хмарі видалено. Дані на цьому пристрої залишилися.');
+  });
+  render();
+}
+function cloudCabinet1612(){
+  if(!cloudOn1612())return '';
+  const a=cloudAuth1612();
+  return '<h2>Хмара · тестовий режим</h2><section class="cloud1612">'+(a?.token
+    ?'<p class="muted">Обліковий запис: '+esc(String(a.user||'').slice(0,8))+'…</p><p id="cloudCabStatus1612">'+esc(cloudStatus1612)+'</p><button type="button" class="wide" onclick="cloudLogout1612()">Вийти</button><button type="button" class="wide reset" style="margin-top:10px" onclick="cloudDelete1612()">Видалити акаунт</button>'
+    :'<label>Тестовий ID<input id="cloudId1612" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"></label><button type="button" class="wide" style="margin-top:10px" onclick="cloudLogin1612()">Увійти</button><p id="cloudCabStatus1612" class="muted">'+esc(cloudStatus1612)+'</p>')+'</section>';
+}
+function cloudBoot1612(){
+  try{const q=new URLSearchParams(location.search).get('cloud');if(q==='test')localStorage.setItem(CLOUD_MODE1612,'test');else if(q==='off'){localStorage.removeItem(CLOUD_MODE1612);localStorage.removeItem(CLOUD_AUTH1612)}}catch{}
+  if(!cloudOn1612())return;
+  if(tab===3)render();
+  const pull=()=>{if(cloudAuth1612()?.token)cloudRun1612(()=>cloudPull1612(false))};
+  window.addEventListener('online',pull);
+  window.addEventListener('offline',()=>{if(cloudAuth1612()?.token)cloudShow1612("Немає зв'язку")});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+  if(cloudAuth1612()?.token)pull();else cloudShow1612('Тестовий режим: увійди в особистому кабінеті.');
+}
+
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='protocol-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}render();cloudBoot1612();setInterval(reminderTick,15000);document.addEventListener('visibilitychange',reminderTick);if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
