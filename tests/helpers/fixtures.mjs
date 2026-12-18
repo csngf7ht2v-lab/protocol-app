@@ -30,3 +30,17 @@ export const V1 = (() => {
   x.days["2026-12-03"].food = [];
   return { schemaVersion: 1, ...x };
 })();
+
+// per100 calculated once from a saved portion and its amount (the 1 → 2 rule).
+export const per100From = (e, g = e.grams) => Object.fromEntries(["k", "p", "f", "c"].map(k => [k, (Number(e[k]) || 0) * 100 / g]));
+// What 1 → 2 must give: per100 + per100Auto added to entries with an amount and without per100;
+// a dish of parts gets them on its parts; nothing else changes.
+export const V2 = (() => {
+  const x = structuredClone(V1);
+  x.schemaVersion = 2;
+  const d1 = x.days["2026-12-01"].food, d2 = x.days["2026-12-02"].food;
+  Object.assign(d1[2], { per100: per100From(d1[2]), per100Auto: true });               // Кефір, 250 ml
+  for (const part of d1[3].parts168) Object.assign(part, { per100: per100From(part), per100Auto: true }); // Салат parts
+  Object.assign(d2[0], { per100: per100From(d2[0]), per100Auto: true });               // Яйце, 100 g
+  return x;
+})();

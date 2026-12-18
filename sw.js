@@ -1,12 +1,12 @@
-const C = 'protocol-1.16.13';
+const C = 'protocol-1.16.14';
 const shell = new URL('index.html', self.registration.scope).href;
-const fresh = shell + '?release=1.16.13';
+const fresh = shell + '?release=1.16.14';
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(C);
     const page = await fetch(fresh, {cache:'no-store'});
-    if (!page.ok || !(await page.clone().text()).includes('function migrate1613(')) {
+    if (!page.ok || !(await page.clone().text()).includes('const Calc1614=(')) {
       throw new Error('Release not ready');
     }
     await cache.addAll(['./manifest.json','./icon.svg']);
@@ -41,7 +41,7 @@ self.addEventListener('fetch', e => {
         if (page.ok && !page.redirected && /text\/html/i.test(page.headers.get('content-type')||'')) {
           const html = await page.clone().text();
           const v = html.match(/PROTOCOL<span[^>]*>\s*\/\s*(\d+)\.(\d+)/);
-          if (v && (+v[1]>1 || (+v[1]===1 && (+v[2]>16 || (+v[2]===16 && html.includes("function migrate1613(")))))) {
+          if (v && (+v[1]>1 || (+v[1]===1 && (+v[2]>16 || (+v[2]===16 && html.includes("const Calc1614=(")))))) {
             await cache.put(shell,page.clone()).catch(()=>{});
             return page;
           }
