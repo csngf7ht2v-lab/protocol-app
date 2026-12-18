@@ -4,7 +4,12 @@
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
   "vars": {
-    "ENVIRONMENT": "production"
+    "ENVIRONMENT": "production",
+    // AI fuse: ceilings per UTC day / month, counted from ai_call_log (see CLAUDE.md).
+    "AI_FUSE_TOKENS_DAY": "150000",
+    "AI_FUSE_TOKENS_MONTH": "3500000",
+    "AI_FUSE_WEB_SEARCHES_DAY": "100",
+    "AI_FUSE_WEB_SEARCHES_MONTH": "2000"
   },
   "d1_databases": [
     {
@@ -22,7 +27,11 @@
       "preview_urls": false,
       "vars": {
         "TEST_LOGIN_ENABLED": "1",
-        "ENVIRONMENT": "test"
+        "ENVIRONMENT": "test",
+        "AI_FUSE_TOKENS_DAY": "150000",
+        "AI_FUSE_TOKENS_MONTH": "3500000",
+        "AI_FUSE_WEB_SEARCHES_DAY": "100",
+        "AI_FUSE_WEB_SEARCHES_MONTH": "2000"
       },
       "d1_databases": [
         {
