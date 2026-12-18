@@ -1,0 +1,14 @@
+{
+  "name": "protocol-app",
+  "private": true,
+  "description": "Автотести PROTOCOL. Тільки для розробки: на сайт і сервер не впливає.",
+  "scripts": {
+    "test": "node --test --test-concurrency=2 tests/*.test.mjs worker/test/*.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
