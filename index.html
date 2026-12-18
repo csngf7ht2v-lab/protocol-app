@@ -25,10 +25,73 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 #supp label.row{min-height:44px;gap:6px}
 .suppActions169{display:flex;flex-wrap:wrap;gap:10px}
 .suppActions169 button{flex:1 1 112px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
-</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.12</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.13</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
-const defaults=()=>({goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
-let state;try{state=JSON.parse(localStorage.getItem(key))||defaults()}catch{state=defaults()}let date=today(),tab=0;
+const defaults=()=>({schemaVersion:SCHEMA1613,goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
+// ---- Data schema (1.16.13). MIGRATIONS1613[N] turns data of version N into version N+1.
+// To change the data format, add one function at the end of the list; nothing else needs editing.
+// Every step must only add what is missing and give the same result when it runs again.
+const MIGRATIONS1613=[
+  // 0 → 1: fill only missing containers with the values the app already uses for empty data.
+  // Food entries are left as they are: no unit already means grams, no meal means «Інше», no per100 means portion values.
+  function v0to1(x){
+    const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),missing=(o,k)=>!Object.prototype.hasOwnProperty.call(o,k);
+    if(missing(x,'goals'))x.goals={};
+    if(obj(x.goals))for(const [k,v] of Object.entries({k:2300,p:210,f:70,c:208,w:2500,target:89}))if(missing(x.goals,k))x.goals[k]=v;
+    if(missing(x,'days'))x.days={};
+    if(missing(x,'supp'))x.supp=[];
+    if(missing(x,'foods'))x.foods=[];
+    if(obj(x.days))for(const d of Object.values(x.days))if(obj(d)){
+      if(missing(d,'food'))d.food=[];
+      if(missing(d,'water'))d.water=0;
+      if(missing(d,'done'))d.done=[];
+      if(missing(d,'weight'))d.weight=null;
+    }
+    return x;
+  }
+];
+const SCHEMA1613=MIGRATIONS1613.length;
+// Version of stored data: no field = 0; -1 = not PROTOCOL data or a broken version field.
+function schemaOf1613(x){
+  if(!x||typeof x!=='object'||Array.isArray(x))return -1;
+  if(!Object.prototype.hasOwnProperty.call(x,'schemaVersion'))return 0;
+  return Number.isInteger(x.schemaVersion)&&x.schemaVersion>=0?x.schemaVersion:-1;
+}
+// Returns a migrated copy (the argument is not changed), or null for unknown or newer data.
+function migrate1613(x){
+  let v=schemaOf1613(x);
+  if(v<0||v>SCHEMA1613)return null;
+  let out=JSON.parse(JSON.stringify(x));
+  for(;v<SCHEMA1613;v++)out=MIGRATIONS1613[v](out);
+  const {schemaVersion,...rest}=out;
+  return {schemaVersion:SCHEMA1613,...rest};
+}
+const PREMIGRATE1613='protocol-v1-premigrate-';
+// Raw copy of the stored data before a migration; only the 3 newest copies are kept.
+function premigrate1613(raw){
+  try{
+    localStorage.setItem(PREMIGRATE1613+new Date().toISOString(),raw);
+    const old=Object.keys(localStorage).filter(k=>k.startsWith(PREMIGRATE1613)).sort();
+    for(const k of old.slice(0,-3))localStorage.removeItem(k);
+    return true;
+  }catch{return false}
+}
+function load1613(){
+  let raw=null,x=null;
+  try{raw=localStorage.getItem(key);x=JSON.parse(raw)}catch{return defaults()}
+  if(!x)return defaults();
+  const v=schemaOf1613(x);
+  if(v>SCHEMA1613)setTimeout(()=>alert('Дані створено новішою версією PROTOCOL. Онови застосунок, щоб нічого не втратити.'));
+  if(v<0||v>=SCHEMA1613)return x;
+  if(!premigrate1613(raw)){
+    setTimeout(()=>alert('Не вдалося зберегти резервну копію перед оновленням формату даних. Дані не змінено. Звільни місце на пристрої або експортуй дані в «Мої дані» та перезапусти PROTOCOL.'));
+    return x;
+  }
+  const m=migrate1613(x);
+  try{localStorage.setItem(key,JSON.stringify(m))}catch{}
+  return m;
+}
+let state=load1613();let date=today(),tab=0;
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{alert('Не вдалося зберегти дані.');return}cloudSaved1612()}, day=()=>state.days[date]??=({food:[],water:0,done:[],weight:null}), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])), n=x=>Number(x)||0, fmt=x=>Math.round(x*10)/10;
 let cabinetPage163='home';
 function openCabinet163(page){
@@ -359,7 +422,7 @@ if(edit){
   act(()=>{day().food[edit.i]=item;openedMeal167={date,meal:item.meal};if(f.get('remember'))state.foods.push(base);tab=1});return
 }
 if(recipeIngredient18!==null){if(mode!=='100'||grams<=0){alert('Вкажи КБЖВ на 100 г або 100 мл та кількість інгредієнта.');return}ingredients.push({name:x.name,unit:x.unit,grams,k:base.k,p:base.p,f:base.f,c:base.c});if(f.get('remember')){state.foods.push(base);save()}recipeIngredient18=null;calcMode19='dish';foodView='dish';render();return}act(()=>{day().food.push(x);if(f.get('remember'))state.foods.push(base)})};if($('preset'))$('preset').onchange=e=>{if(e.target.value==='')return;let x=catalog()[Number(e.target.value)], form=$('food');fill13(form,x,foodBase13(x))}}
-if($('supp')){let f=$('supp');const vis=()=>$('weekDays').hidden=f.elements.repeat.value!=='weekly';f.elements.repeat.onchange=vis;vis();f.onsubmit=e=>{e.preventDefault();let data=new FormData(f),name=data.get('name').trim(),repeat=data.get('repeat'),weekdays=data.getAll('weekday').map(Number);if(!name)return;if(repeat==='weekly'&&!weekdays.length){alert('Обери хоча б один день.');return}let x={id:editingSupp||Date.now().toString(36)+Math.random().toString(36).slice(2),name,dose:data.get('dose'),time:data.get('time'),repeat,weekdays,notify:data.has('notify')};act(()=>{let i=state.supp.findIndex(a=>a.id===editingSupp);if(i>=0)state.supp[i]=x;else state.supp.push(x);editingSupp=null})}};if($('weight'))$('weight').onsubmit=e=>{e.preventDefault();let v=n(new FormData(e.target).get('weight'));if(v>0)act(()=>day().weight=v)};if($('goals'))$('goals').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);act(()=>{for(let k of Object.keys(state.goals))state.goals[k]=n(f.get(k))})};if($('import'))$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());let validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);if(!x.goals||!x.days||!Array.isArray(x.supp)||!Array.isArray(x.foods)||!x.foods.every(validFood)||!Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)||!Object.values(x.days).every(d=>Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))||!x.supp.every(s=>typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string'))throw Error();if(confirm('Замінити всі поточні дані резервною копією?'))act(()=>state=x)}catch{alert('Некоректний файл резервної копії.')}}}
+if($('supp')){let f=$('supp');const vis=()=>$('weekDays').hidden=f.elements.repeat.value!=='weekly';f.elements.repeat.onchange=vis;vis();f.onsubmit=e=>{e.preventDefault();let data=new FormData(f),name=data.get('name').trim(),repeat=data.get('repeat'),weekdays=data.getAll('weekday').map(Number);if(!name)return;if(repeat==='weekly'&&!weekdays.length){alert('Обери хоча б один день.');return}let x={id:editingSupp||Date.now().toString(36)+Math.random().toString(36).slice(2),name,dose:data.get('dose'),time:data.get('time'),repeat,weekdays,notify:data.has('notify')};act(()=>{let i=state.supp.findIndex(a=>a.id===editingSupp);if(i>=0)state.supp[i]=x;else state.supp.push(x);editingSupp=null})}};if($('weight'))$('weight').onsubmit=e=>{e.preventDefault();let v=n(new FormData(e.target).get('weight'));if(v>0)act(()=>day().weight=v)};if($('goals'))$('goals').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);act(()=>{for(let k of Object.keys(state.goals))state.goals[k]=n(f.get(k))})};if($('import'))$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(schemaOf1613(x)>SCHEMA1613){alert('Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено.');return}x=migrate1613(x);if(!x)throw Error();let validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);if(!x.goals||!x.days||!Array.isArray(x.supp)||!Array.isArray(x.foods)||!x.foods.every(validFood)||!Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)||!Object.values(x.days).every(d=>Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))||!x.supp.every(s=>typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string'))throw Error();if(confirm('Замінити всі поточні дані резервною копією?'))act(()=>state=x)}catch{alert('Некоректний файл резервної копії.')}}}
 
 function parseLabel(raw){
  const out={}, conflicts=new Set();
@@ -897,7 +960,7 @@ async function testPush(){if(!pushEnabled()){showPushStatus('Спочатку у
 async function disablePush(silent=false){if(!silent&&!confirm('Вимкнути всі серверні нагадування?'))return false;clearTimeout(pushTimer);try{let token=pushCredential()||$('pushToken')?.value.trim();await serialPush(async()=>{if(token)await pushRequest('/reset',token,{});else if(pushEnabled())throw Error('Потрібен ключ доступу.');storePush('',false);let reg=await navigator.serviceWorker.getRegistration();let sub=await reg?.pushManager.getSubscription();if(sub)await sub.unsubscribe()});localStorage.removeItem(PUSH_KEY);showPushStatus('Push вимкнено.');return true}catch(e){showPushStatus('Не вдалося вимкнути: '+e.message);return false}}
 window.addEventListener('online',()=>syncPush());document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pushEnabled())syncPush()});
 
-// ---- Cloud sync, hidden test mode (1.16.12). Off unless opened once with ?cloud=test.
+// ---- Cloud sync, hidden test mode (1.16.12; schema version support 1.16.13). Off unless opened once with ?cloud=test.
 // In normal mode nothing here sends requests or adds anything to the page.
 const CLOUD_URL1612='https://protocol-push-test.ralliane1701.workers.dev';
 const CLOUD_MODE1612='protocol-cloud-mode',CLOUD_AUTH1612='protocol-cloud-auth',CLOUD_DEVICE1612='protocol-cloud-device';
@@ -934,6 +997,7 @@ function cloudParse1612(raw){try{return raw?JSON.parse(raw):null}catch{return nu
 // Comparable form: sorted keys, days without any entries dropped.
 function cloudCanon1612(x){
   if(!x||typeof x!=='object')return JSON.stringify(x??null);
+  x=migrate1613(x)||x; // 1.16.13: data of version 0 and the same data of version 1 compare equal
   const emptyDay=d=>d&&!(d.food||[]).length&&!d.water&&!(d.done||[]).length&&d.weight==null;
   const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;
   const days=Object.fromEntries(Object.entries(x.days||{}).filter(([,d])=>!emptyDay(d)));
@@ -951,10 +1015,12 @@ function cloudBackup1612(){
   }catch{return false}
 }
 function cloudApply1612(srv){
-  const x=cloudParse1612(srv.state_json);
+  const raw=cloudParse1612(srv.state_json);
+  if(schemaOf1613(raw)>SCHEMA1613){cloudShow1612('Помилка синхронізації');alert('Дані в хмарі створено новішою версією PROTOCOL. Онови застосунок. Дані на цьому пристрої не змінено.');return false}
+  const x=migrate1613(raw); // 1.16.13: data from an older app version is migrated before use
   if(!cloudValid1612(x)){cloudShow1612('Помилка синхронізації');return false}
   if(!cloudBackup1612()){cloudShow1612('Помилка синхронізації');alert('Не вдалося зберегти резервну копію на пристрої. Дані з хмари не застосовано.');return false}
-  try{localStorage.setItem(key,srv.state_json)}catch{cloudShow1612('Помилка синхронізації');return false}
+  try{localStorage.setItem(key,JSON.stringify(x))}catch{cloudShow1612('Помилка синхронізації');return false}
   state=x;cloudPatch1612({base:srv.version,dirty:false});render();cloudShow1612('Збережено в хмарі');return true;
 }
 async function cloudUpload1612(expected){
