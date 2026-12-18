@@ -721,11 +721,11 @@ function aiLog232(env, ctx, operationType, environment, userId = null) {
 
 // GET /admin/usage-summary[?format=json|csv][&environment=production|test]
 // Aggregates only (no user_id, no request content, no prices). Days are UTC.
-const USAGE_COLUMNS232 = ["operations", "calls", "avg_input_tokens", "max_input_tokens",
+const USAGE_COLUMNS232 = ["operations", "calls", "input_tokens", "output_tokens", "avg_input_tokens", "max_input_tokens",
   "avg_output_tokens", "max_output_tokens", "cached_input_tokens", "audio_seconds", "audio_tokens",
   "web_search_calls", "cache_hits", "error_calls", "operations_with_errors",
   "avg_total_duration_ms", "max_total_duration_ms"];
-async function usageSummary232(env, url) {
+async function usageSummary232(env, url, workerEnvironment) {
   const format = url.searchParams.get("format") || "json";
   const environment = url.searchParams.get("environment");
   if (!["json", "csv"].includes(format) || (environment !== null && !["production", "test"].includes(environment))) {
@@ -752,6 +752,8 @@ async function usageSummary232(env, url) {
   const cols = `
       COUNT(*) AS operations,
       SUM(calls) AS calls,
+      SUM(input_tokens) AS input_tokens,
+      SUM(output_tokens) AS output_tokens,
       ROUND(AVG(input_tokens), 1) AS avg_input_tokens,
       MAX(input_tokens) AS max_input_tokens,
       ROUND(AVG(output_tokens), 1) AS avg_output_tokens,
@@ -783,7 +785,7 @@ async function usageSummary232(env, url) {
       "Cache-Control": "no-store"
     } });
   }
-  const [byType, byDay, byModel] = await env.DB.batch([
+  const [byType, byDay, byModel, totals] = await env.DB.batch([
     bind(env.DB.prepare(`${ops} SELECT environment, operation_type, ${cols} FROM ops
       GROUP BY environment, operation_type ORDER BY environment, operation_type`)),
     byDayStmt,
@@ -795,16 +797,205 @@ async function usageSummary232(env, url) {
         ROUND(SUM(audio_seconds), 2) AS audio_seconds,
         SUM(web_search_calls) AS web_search_calls,
         SUM(status = 'error') AS error_calls
-      FROM ai_call_log ${where} GROUP BY environment, model ORDER BY environment, model`))
+      FROM ai_call_log ${where} GROUP BY environment, model ORDER BY environment, model`)),
+    bind(env.DB.prepare(`SELECT COUNT(DISTINCT operation_id) AS operations, COUNT(*) AS calls,
+        COALESCE(SUM(input_tokens), 0) AS input_tokens,
+        COALESCE(SUM(cached_input_tokens), 0) AS cached_input_tokens,
+        COALESCE(SUM(output_tokens), 0) AS output_tokens,
+        COALESCE(SUM(web_search_calls), 0) AS web_search_calls,
+        ROUND(SUM(audio_seconds), 2) AS audio_seconds,
+        COALESCE(SUM(audio_tokens), 0) AS audio_tokens,
+        COALESCE(SUM(status = 'error'), 0) AS error_calls
+      FROM ai_call_log ${where ? where + " AND" : "WHERE"} created_at >= ?`), since)
   ]);
+  let fuse;
+  try { fuse = await aiFuse233(env, workerEnvironment); }
+  catch { fuse = { environment: workerEnvironment, error: "unavailable" }; }
   return response({
     generated_at: new Date().toISOString(),
     environment: environment || "all",
-    note: "by_operation_type: all time; by_day: last 30 days, UTC. Tokens and total_duration_ms are per operation (all its calls).",
+    note: "by_operation_type: all time; by_day and totals_30d: last 30 days, UTC. Tokens and total_duration_ms are per operation (all its calls). fuse: this Worker's environment, current UTC day and month.",
+    fuse,
+    totals_30d: totals.results[0],
     by_operation_type: byType.results,
     by_day: byDay.results,
     by_model: byModel.results
   });
+}
+
+// ---- AI fuse (2.3.3): global ceilings on real AI volume, counted from ai_call_log for this
+// environment (UTC day and month). Checked before OpenAI and before the 30/200 counter.
+// Limits come from wrangler.jsonc vars; an empty or invalid value falls back to the default.
+const AI_FUSE_DEFAULTS233 = {
+  tokens_day: 150000, tokens_month: 3500000,
+  web_searches_day: 100, web_searches_month: 2000
+};
+const AI_FUSE_VARS233 = {
+  tokens_day: "AI_FUSE_TOKENS_DAY", tokens_month: "AI_FUSE_TOKENS_MONTH",
+  web_searches_day: "AI_FUSE_WEB_SEARCHES_DAY", web_searches_month: "AI_FUSE_WEB_SEARCHES_MONTH"
+};
+function aiFuseLimits233(env) {
+  const out = {};
+  for (const [k, name] of Object.entries(AI_FUSE_VARS233)) {
+    const v = Number(env[name]);
+    out[k] = env[name] !== undefined && env[name] !== "" && Number.isFinite(v) && v > 0 ? Math.floor(v) : AI_FUSE_DEFAULTS233[k];
+  }
+  return out;
+}
+async function aiFuse233(env, environment) {
+  const limits = aiFuseLimits233(env);
+  await aiLogTable232(env);
+  const now = new Date();
+  const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const row = await env.DB.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN created_at >= ?1 THEN COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0) END), 0) AS tokens_day,
+      COALESCE(SUM(COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)), 0) AS tokens_month,
+      COALESCE(SUM(CASE WHEN created_at >= ?1 THEN web_search_calls END), 0) AS web_searches_day,
+      COALESCE(SUM(web_search_calls), 0) AS web_searches_month
+    FROM ai_call_log WHERE environment = ?3 AND created_at >= ?2
+  `).bind(dayStart, monthStart, environment).first();
+  const used = {};
+  for (const k of Object.keys(limits)) used[k] = Number(row?.[k]) || 0;
+  // Reaching a limit exactly already stops new calls.
+  const tripped_by = Object.keys(limits).filter(k => used[k] >= limits[k]);
+  return { environment, limits, used, tripped: tripped_by.length > 0, tripped_by,
+    period: { day_start_utc: new Date(dayStart).toISOString(), month_start_utc: new Date(monthStart).toISOString() } };
+}
+
+// ---- GET /admin/usage-page: a static page; data only with ADMIN_TOKEN via /admin/usage-summary.
+// The key lives only in a JavaScript variable of the open page.
+const USAGE_PAGE233 = `<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>PROTOCOL · витрати на ШІ</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#101110;color:#f3f4f0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:960px;margin:auto;padding:20px 14px 48px}
+h1{font-size:20px;letter-spacing:2px;color:#c5ff38;margin:0 0 4px}h2{font-size:16px;margin:26px 0 8px}
+p{margin:6px 0}.muted{color:#a4a79f;font-size:13px}
+.card{background:#1c1e1b;border:1px solid #30332d;border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,button{font:inherit;color:inherit;border-radius:12px;border:1px solid #41463b;background:#252824;min-height:44px;padding:0 14px}
+input{flex:1 1 240px;min-width:0}button{cursor:pointer}button.primary{background:#c5ff38;color:#101110;border-color:#c5ff38;font-weight:600}
+button[aria-pressed="true"]{border-color:#c5ff38;color:#c5ff38}button:disabled{opacity:.5;cursor:default}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid #30332d;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:#a4a79f;font-weight:500}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kv div{background:#252824;border-radius:12px;padding:10px}.kv b{display:block;font-size:18px}
+.ok{color:#c5ff38}.bad{color:#ff8a80}#status{min-height:1.4em}
+</style></head><body><main>
+<h1>PROTOCOL</h1><p class="muted">Витрати на ШІ: токени, веб-пошуки та помилки. Ціни не показуються.</p>
+<div class="card">
+<label for="key">Ключ доступу (ADMIN_TOKEN)</label>
+<div class="row" style="margin-top:8px"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Встав ключ">
+<button id="show" class="primary" type="button">Показати</button></div>
+<p class="muted">Ключ зберігається лише в пам'яті цієї сторінки й зникає після її перезавантаження.</p>
+<div class="row" style="margin-top:10px"><span class="muted">Середовище:</span>
+<button type="button" data-env="production" aria-pressed="true">production</button>
+<button type="button" data-env="test" aria-pressed="false">test</button>
+<button id="csv" type="button" disabled>Завантажити CSV</button></div>
+<p id="status" class="muted" role="status"></p>
+</div>
+<div id="out" hidden>
+<h2>Запобіжник</h2><div class="card" id="fuse"></div>
+<h2>Разом за 30 днів</h2><div class="card kv" id="total"></div>
+<h2>За типами операцій · 30 днів</h2><div class="card scroll"><table id="types"></table></div>
+<h2>По днях · 30 днів (UTC)</h2><div class="card scroll"><table id="days"></table></div>
+</div>
+</main>
+<script>
+(() => {
+  "use strict";
+  let key = "", env = "production", busy = false;
+  const $ = id => document.getElementById(id);
+  const fmt = v => v === null || v === undefined || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("uk-UA", { maximumFractionDigits: 1 }) : String(v);
+  const names = { label: "Етикетка", dish_photo: "Страва з фото", dish_text: "Страва з опису", voice: "Голос", menu_search: "Пошук меню", follow_up: "Уточнення" };
+  const fuseNames = { tokens_day: "Токени за добу", tokens_month: "Токени за місяць", web_searches_day: "Веб-пошуки за добу", web_searches_month: "Веб-пошуки за місяць" };
+  const status = t => { $("status").textContent = t; };
+  function table(el, head, rows) {
+    el.replaceChildren();
+    const tr = document.createElement("tr");
+    for (const h of head) { const th = document.createElement("th"); th.textContent = h; tr.append(th); }
+    el.append(tr);
+    for (const r of rows) { const row = document.createElement("tr"); for (const v of r) { const td = document.createElement("td"); td.textContent = fmt(v); row.append(td); } el.append(row); }
+    if (!rows.length) { const row = document.createElement("tr"), td = document.createElement("td"); td.colSpan = head.length; td.textContent = "Даних ще немає."; row.append(td); el.append(row); }
+  }
+  function kv(el, pairs) {
+    el.replaceChildren();
+    for (const [k, v, cls] of pairs) { const d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"); s.className = "muted"; s.textContent = k; b.textContent = fmt(v); if (cls) b.className = cls; d.append(s, b); el.append(d); }
+  }
+  // Per type over 30 days, from the daily rows (weighted averages).
+  function byType(days) {
+    const m = {};
+    for (const r of days) {
+      const t = m[r.operation_type] ??= { ops: 0, calls: 0, inSum: 0, outSum: 0, inMax: 0, outMax: 0, web: 0, err: 0, durSum: 0, durMax: 0 };
+      t.ops += r.operations; t.calls += r.calls; t.inSum += r.input_tokens; t.outSum += r.output_tokens;
+      t.inMax = Math.max(t.inMax, r.max_input_tokens); t.outMax = Math.max(t.outMax, r.max_output_tokens);
+      t.web += r.web_search_calls; t.err += r.error_calls; t.durSum += (r.avg_total_duration_ms || 0) * r.operations; t.durMax = Math.max(t.durMax, r.max_total_duration_ms || 0);
+    }
+    return Object.entries(m).sort().map(([k, t]) => [names[k] || k, t.ops, t.calls, t.inSum / t.ops, t.inMax, t.outSum / t.ops, t.outMax, t.web, t.err, t.durSum / t.ops / 1000, t.durMax / 1000]);
+  }
+  function render(d) {
+    const f = d.fuse;
+    $("fuse").replaceChildren();
+    const p = document.createElement("p");
+    p.className = f.tripped ? "bad" : "ok";
+    p.textContent = f.tripped ? "Спрацював: ШІ-запити тимчасово зупинено (" + f.tripped_by.map(k => fuseNames[k]).join(", ") + ")." : "Не спрацював: ШІ працює.";
+    const k = document.createElement("div"); k.className = "kv";
+    kv(k, Object.keys(fuseNames).map(n => [fuseNames[n], fmt(f.used[n]) + " / " + fmt(f.limits[n]), f.used[n] >= f.limits[n] ? "bad" : ""]));
+    const note = document.createElement("p"); note.className = "muted"; note.textContent = "Середовище запобіжника: " + f.environment + ". Доба й місяць за UTC.";
+    $("fuse").append(p, k, note);
+    const t = d.totals_30d;
+    kv($("total"), [["Операції", t.operations], ["Виклики OpenAI", t.calls], ["Токени на вході", t.input_tokens], ["З них із кешу", t.cached_input_tokens], ["Токени на виході", t.output_tokens], ["Веб-пошуки", t.web_search_calls], ["Аудіо, с", t.audio_seconds], ["Помилки", t.error_calls, t.error_calls ? "bad" : ""]]);
+    table($("types"), ["Тип", "Операції", "Виклики", "Вхід, сер.", "Вхід, макс.", "Вихід, сер.", "Вихід, макс.", "Веб-пошуки", "Помилки", "Час, с сер.", "Час, с макс."], byType(d.by_day));
+    const days = {};
+    for (const r of d.by_day) { const x = days[r.day] ??= [r.day, 0, 0, 0, 0, 0, 0]; x[1] += r.operations; x[2] += r.calls; x[3] += r.input_tokens; x[4] += r.output_tokens; x[5] += r.web_search_calls; x[6] += r.error_calls; }
+    table($("days"), ["День", "Операції", "Виклики", "Токени вхід", "Токени вихід", "Веб-пошуки", "Помилки"], Object.values(days).reverse());
+    $("out").hidden = false;
+  }
+  async function get(format) {
+    const r = await fetch("/admin/usage-summary?format=" + format + "&environment=" + env, { headers: { Authorization: "Bearer " + key }, cache: "no-store", credentials: "omit" });
+    if (r.status === 401) { key = ""; $("csv").disabled = true; $("out").hidden = true; throw new Error("Невірний ключ доступу."); }
+    if (!r.ok) throw new Error("Помилка сервера (" + r.status + ").");
+    return r;
+  }
+  async function load() {
+    if (busy) return;
+    if (!key) { status("Встав ключ доступу."); return; }
+    busy = true; status("Завантаження…");
+    try { render(await (await get("json")).json()); $("csv").disabled = false; status("Оновлено: " + new Date().toLocaleString("uk-UA") + " · " + env); }
+    catch (e) { status(e instanceof TypeError ? "Немає зв'язку з сервером." : e.message); }
+    finally { busy = false; }
+  }
+  $("show").onclick = () => { key = $("key").value.trim(); $("key").value = ""; load(); };
+  $("key").onkeydown = e => { if (e.key === "Enter") $("show").click(); };
+  for (const b of document.querySelectorAll("[data-env]")) b.onclick = () => {
+    env = b.dataset.env;
+    for (const x of document.querySelectorAll("[data-env]")) x.setAttribute("aria-pressed", String(x === b));
+    if (key) load();
+  };
+  $("csv").onclick = async () => {
+    try {
+      const blob = await (await get("csv")).blob(), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "ai-usage-" + env + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (e) { status(e instanceof TypeError ? "Немає зв'язку з сервером." : e.message); }
+  };
+})();
+</script></body></html>`;
+function usagePage233() {
+  return new Response(USAGE_PAGE233, { headers: {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff"
+  } });
 }
 
 export default {
@@ -819,11 +1010,15 @@ export default {
       return handleUserRoute(request, env, path);
     }
 
+    if (path === "/admin/usage-page" && request.method === "GET") {
+      return usagePage233();
+    }
+
     if (path === "/") {
       return response({
         service: "PROTOCOL PUSH",
         status: "online",
-        version: "2.3.2", menuSearch:true, voice:true, dishPhoto: true, dishChat: true
+        version: "2.3.3", menuSearch:true, voice:true, dishPhoto: true, dishChat: true
       });
     }
 
@@ -845,7 +1040,7 @@ export default {
 
       if (path === "/admin/usage-summary") {
         if (request.method !== "GET") return response({ error: "Method not allowed" }, 405);
-        return await usageSummary232(env, new URL(request.url));
+        return await usageSummary232(env, new URL(request.url), aiEnvironment232(env, request));
       }
 
       if (request.method !== "POST") {
@@ -892,6 +1087,16 @@ export default {
   
         }
 
+        // Emergency fuse: global AI volume for this environment, before OpenAI and the 30/200 counter.
+        const aiEnv = aiEnvironment232(env, request);
+        let fuse = null;
+        try { fuse = await aiFuse233(env, aiEnv); }
+        catch (err) { console.error("AI fuse check failed", err?.name || "Error"); }
+        if (fuse?.tripped) {
+          console.error("AI fuse tripped", aiEnv, fuse.tripped_by.join(","));
+          return response({ error: "SCAN_LIMIT", fuse: true, message: "ШІ тимчасово недоступний, спробуй пізніше." }, 429);
+        }
+
         // Count attempts (including failed upstream calls) before spending money.
         // Separate from push tables; resetting personal data does not reset quotas.
         await env.DB.prepare(`
@@ -916,7 +1121,7 @@ export default {
 
         const ai = aiLog232(env, ctx, voice ? "voice" : !isDish ? "label" :
           data.previous ? "follow_up" : data.searchMenu ? "menu_search" : data.image ? "dish_photo" : "dish_text",
-          aiEnvironment232(env, request));
+          aiEnv);
         if(voice)return await transcribe161(data,env.OPENAI_API_KEY,new URL(request.url).searchParams.get("lang"),ai);
         if (isDish) return await analyzeDish15(data, env, ai);
 
