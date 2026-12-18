@@ -6,7 +6,7 @@ import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { launch, openApp, stored, storageKeys, ROOT, CLOUD, SITE } from "./helpers/app.mjs";
-import { V0, V1 } from "./helpers/fixtures.mjs";
+import { V0, V1, V2 } from "./helpers/fixtures.mjs";
 import { startWorker } from "../worker/test/harness.mjs";
 
 let browser;
@@ -16,9 +16,9 @@ const SECTIONS = [[0, "Твій день"], [1, "Харчування"], [6, "К
 // textContent: includes collapsed parts (meals in the diary are collapsed until tapped)
 const view = (page, tab) => page.evaluate(t => { setTab(t); return document.getElementById("view").textContent; }, tab);
 
-test("чистый запуск: версия 1.16.13, все 8 разделов открываются без ошибок и без лишних запросов", async () => {
+test("чистый запуск: версия 1.16.14, все 8 разделов открываются без ошибок и без лишних запросов", async () => {
   const a = await openApp(browser);
-  assert.equal(await a.page.textContent("h1"), "PROTOCOL / 1.16.13");
+  assert.equal(await a.page.textContent("h1"), "PROTOCOL / 1.16.14");
   assert.deepEqual(await a.page.$$eval("#nav button", b => b.map(x => x.textContent.slice(1))), ["Головна", "Харчування", "Калькулятор КБЖВ", "Рецепти", "Мої продукти та страви", "Добавки", "Особистий кабінет", "Налаштування"]);
   for (const [t, heading] of SECTIONS) assert.ok((await view(a.page, t)).startsWith(heading), heading);
   assert.deepEqual(a.errors, []); assert.deepEqual(a.dialogs, []);
@@ -43,7 +43,7 @@ test("запуск с данными версии 0: все разделы по�
   assert.match(await a.page.textContent("#view"), /82 кг/);
   for (const [t, heading] of SECTIONS) assert.ok((await view(a.page, t)).startsWith(heading), heading);
   assert.equal((await storageKeys(a.page)).filter(k => k.startsWith("protocol-v1-premigrate-")).length, 1);
-  assert.deepEqual(await stored(a.page), V1);
+  assert.deepEqual(await stored(a.page), V2);
   assert.deepEqual(a.errors, []); assert.deepEqual(a.dialogs, []);
   await a.close();
 });
@@ -78,7 +78,7 @@ test("?cloud=test: вход и выгрузка данных; в облако у
   const srv = await api(w, "GET", "/state", token);
   assert.equal(srv.version, 1);
   assert.deepEqual(JSON.parse(srv.state_json), await stored(a.page));
-  assert.equal(JSON.parse(srv.state_json).schemaVersion, 1);
+  assert.equal(JSON.parse(srv.state_json).schemaVersion, 2);
   assert.deepEqual(a.errors, []);
   await a.close();
 });
@@ -90,7 +90,7 @@ test("?cloud=test: в облаке те же данные от старой ве
   await login(a, "ui-old-device");
   await waitStatus(a, "Збережено в хмарі");
   assert.equal(await a.page.$("#cloudAsk1612"), null, "окна «Дані відрізняються» нет");
-  assert.deepEqual(await stored(a.page), V1);
+  assert.deepEqual(await stored(a.page), V2);
   await a.close();
 });
 
@@ -100,14 +100,14 @@ test("?cloud=test: пустое устройство берёт старые д�
   const a = await openApp(browser, { query: "?cloud=test", worker: w });
   await login(a, "ui-pull-old");
   await waitStatus(a, "Збережено в хмарі");
-  assert.deepEqual(await stored(a.page), V1);
+  assert.deepEqual(await stored(a.page), V2);
   assert.equal((await storageKeys(a.page)).filter(k => k.startsWith("protocol-v1-backup-")).length, 0, "локальных данных не было — копировать нечего");
   await a.close();
 });
 
 test("?cloud=test: в облаке данные новее приложения — не применяются, понятное сообщение", async () => {
   const w = await cloud();
-  await serverHas(w, "ui-newer", { ...V1, schemaVersion: 2 });
+  await serverHas(w, "ui-newer", { ...V2, schemaVersion: 3 });
   const a = await openApp(browser, { query: "?cloud=test", worker: w });
   await login(a, "ui-newer");
   await waitStatus(a, "Помилка синхронізації");
@@ -144,23 +144,26 @@ function siteServer() {
   return new Promise(r => server.listen(0, "127.0.0.1", () => r({ url: `http://127.0.0.1:${server.address().port}/`, set: h => { indexHtml = h; }, close: () => server.close() })));
 }
 const NEW_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
-// An "old release": the previous version number and without this release's marker function.
-const OLD_HTML = NEW_HTML.replace("/ 1.16.13</span>", "/ 1.16.12</span>").replaceAll("migrate1613(", "migrateOld(");
+// An "old release": the previous version number and without this release's marker (see sw.js).
+const VERSION = NEW_HTML.match(/PROTOCOL<span[^>]*> \/ (1\.16\.(\d+))</);
+const MARKER = readFileSync(path.join(ROOT, "sw.js"), "utf8").match(/includes\('([^']+)'\)/)[1];
+const OLD_HTML = NEW_HTML.replace("/ " + VERSION[1] + "</span>", "/ 1.16." + (VERSION[2] - 1) + "</span>").replaceAll(MARKER, "const OldRelease=(");
 const NEXT_HTML = NEW_HTML.replace("</body>", "<!-- next deploy --></body>");
 
-test("service worker: принимает новую страницу 1.16.13, отклоняет старую, берёт следующую", async () => {
+test("service worker: принимает новую страницу, отклоняет старую, берёт следующую", async () => {
   const s = await siteServer();
   const ctx = await browser.newContext();
   await ctx.route(u => !u.href.startsWith(s.url), r => r.abort());
   const page = await ctx.newPage();
   await page.goto(s.url);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
-  const caches1 = await page.evaluate(async () => [await caches.keys(), (await (await caches.open("protocol-1.16.13")).keys()).map(r => new URL(r.url).pathname)]);
-  assert.deepEqual(caches1[0], ["protocol-1.16.13"]);
+  const cacheName = "protocol-" + VERSION[1];
+  const caches1 = await page.evaluate(async c => [await caches.keys(), (await (await caches.open(c)).keys()).map(r => new URL(r.url).pathname)], cacheName);
+  assert.deepEqual(caches1[0], [cacheName]);
   assert.ok(caches1[1].includes("/index.html"), caches1[1].join());
   s.set(OLD_HTML);
   await page.reload();
-  assert.equal(await page.textContent("h1"), "PROTOCOL / 1.16.13", "старая страница отклонена, показана сохранённая новая");
+  assert.equal(await page.textContent("h1"), "PROTOCOL / " + VERSION[1], "старая страница отклонена, показана сохранённая новая");
   s.set(NEXT_HTML);
   await page.reload();
   assert.ok((await page.content()).includes("<!-- next deploy -->"), "следующая выкладка с тем же маркером принята");

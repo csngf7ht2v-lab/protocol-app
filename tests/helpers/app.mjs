@@ -18,7 +18,9 @@ export const launch = () => chromium.launch();
 // failPremigrate: localStorage refuses to save the pre-migration copy (like a full device).
 // worker: result of startWorker() to answer the cloud test Worker; otherwise it is offline.
 // confirm: answer for confirm() dialogs (default true).
-export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage } = {}) {
+// push: fake answers of the main server (PUSH_URL), (method, path, body) => { status, json }; otherwise it is offline.
+export const PUSH = "https://protocol-push.ralliane1701.workers.dev";
+export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 390, height: 844 } });
   const requests = [];
   await ctx.route("**/*", async route => {
@@ -36,6 +38,10 @@ export async function openApp(browser, { seed, query = "", html, worker, failPre
       const r = await worker.fetch(new Request(url, { method: req.method(), headers: { ...(h.authorization ? { Authorization: h.authorization } : {}), ...(h["content-type"] ? { "Content-Type": h["content-type"] } : {}), Origin: "https://csngf7ht2v-lab.github.io" },
         body: ["GET", "HEAD", "OPTIONS"].includes(req.method()) ? undefined : req.postDataBuffer() }));
       return route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
+    }
+    if (url.startsWith(PUSH) && push) {
+      const r = await push(req.method(), url.slice(PUSH.length), req.postData());
+      if (r) return route.fulfill({ status: r.status || 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(r.json ?? {}) });
     }
     return route.abort("internetdisconnected");
   });
