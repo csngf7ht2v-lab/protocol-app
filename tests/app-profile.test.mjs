@@ -60,7 +60,7 @@ test("знакомство: профиль сохраняется, окно «Н
   s = await stored(a.page);
   const today = await a.page.evaluate(() => today());
   assert.deepEqual(s.goals, { k: 2760, p: 128, f: 77, c: 389, w: 2400, target: 89 });
-  assert.deepEqual(s.goalHistory.at(-1), { from: today, k: 2760, p: 128, f: 77, c: 389, w: 2400, target: 89, source: "profile" });
+  assert.deepEqual(s.goalHistory.at(-1), { from: today, k: 2760, p: 128, f: 77, c: 389, w: 2400, target: 89, source: "profile", maintenance: 2760 });
   assert.ok(await a.page.isVisible("text=Ці норми вже застосовано."));
   assert.equal(await a.page.evaluate(() => { setTab(0); return document.querySelector("#view .muted").textContent; }), "Ціль: 2760 ккал · Залишилось 2760");
   assert.deepEqual(a.errors, []);
