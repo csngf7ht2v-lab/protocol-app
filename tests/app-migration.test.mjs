@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch, openApp, stored, storageKeys } from "./helpers/app.mjs";
-import { V0, V1, V2, V3 } from "./helpers/fixtures.mjs";
+import { V0, V1, V2, V3, V4 } from "./helpers/fixtures.mjs";
 
 let browser;
 before(async () => { browser = await launch(); });
@@ -14,9 +14,9 @@ function withoutEmptyDays(x) {
   return { ...x, days };
 }
 
-test("реестр миграций: текущая версия 3, миграции 0 → 1, 1 → 2 и 2 → 3", async () => {
+test("реестр миграций: текущая версия 4, миграции 0 → 1, 1 → 2, 2 → 3 и 3 → 4", async () => {
   const a = await openApp(browser);
-  assert.deepEqual(await a.page.evaluate(() => [SCHEMA1613, MIGRATIONS1613.length, typeof MIGRATIONS1613[0]]), [3, 3, "function"]);
+  assert.deepEqual(await a.page.evaluate(() => [SCHEMA1613, MIGRATIONS1613.length, typeof MIGRATIONS1613[0]]), [4, 4, "function"]);
   await a.close();
 });
 
@@ -35,15 +35,15 @@ test("миграция 0 → 1: данные не теряются, добавл
   await a.close();
 });
 
-test("миграции 0 → 3 подряд: данные не теряются, добавлены только недостающие поля, per100, профиль и история целей", async () => {
+test("миграции 0 → 4 подряд: данные не теряются, добавлены только недостающие поля, per100, профиль, история целей и источник", async () => {
   const a = await openApp(browser);
   const r = await a.page.evaluate(v0 => { const copy = JSON.stringify(v0); const m = migrate1613(v0); return { m, untouched: JSON.stringify(v0) === copy }; }, V0);
-  assert.deepEqual(r.m, V3);
+  assert.deepEqual(r.m, V4);
   assert.equal(r.untouched, true, "исходный объект не изменён");
   assert.equal(Object.keys(r.m)[0], "schemaVersion");
-  // entries keep their absent fields: no unit, no meal, no per100 were invented
+  // entries keep their absent fields: no unit, no meal, no per100 were invented (only the source, 1.16.18)
   const oats = r.m.days["2026-12-01"].food[0];
-  assert.deepEqual(Object.keys(oats).sort(), ["c", "f", "k", "name", "p"]);
+  assert.deepEqual(Object.keys(oats).sort(), ["c", "f", "k", "name", "p", "source"]);
   assert.equal("meal" in r.m.favorites[0], false);
   assert.deepEqual(r.m.supp[0], V0.supp[0]);
   await a.close();
@@ -54,15 +54,15 @@ test("миграция повторяема: второй запуск ниче�
   const r = await a.page.evaluate(v0 => {
     const once = migrate1613(v0), twice = migrate1613(once);
     const again = (i, x) => { const a1 = MIGRATIONS1613[i](JSON.parse(JSON.stringify(x))); return JSON.stringify(a1) === JSON.stringify(MIGRATIONS1613[i](JSON.parse(JSON.stringify(a1)))); };
-    return [JSON.stringify(once) === JSON.stringify(twice), again(0, v0), again(1, once), again(2, once)];
+    return [JSON.stringify(once) === JSON.stringify(twice), again(0, v0), again(1, once), again(2, once), again(3, once)];
   }, V0);
-  assert.deepEqual(r, [true, true, true, true]);
+  assert.deepEqual(r, [true, true, true, true, true]);
   await a.close();
 });
 
 test("неизвестная новая версия и не данные PROTOCOL не мигрируются (null)", async () => {
   const a = await openApp(browser);
-  assert.deepEqual(await a.page.evaluate(() => [migrate1613({ schemaVersion: 4, goals: {} }), migrate1613([]), migrate1613(null), migrate1613({ schemaVersion: "x" })]), [null, null, null, null]);
+  assert.deepEqual(await a.page.evaluate(() => [migrate1613({ schemaVersion: 5, goals: {} }), migrate1613([]), migrate1613(null), migrate1613({ schemaVersion: "x" })]), [null, null, null, null]);
   await a.close();
 });
 
@@ -90,12 +90,12 @@ test("запуск с данными версии 0: сырая копия со�
   assert.equal(keys.length, 1);
   assert.match(keys[0], /^protocol-v1-premigrate-\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   assert.equal(await a.page.evaluate(k => localStorage.getItem(k), keys[0]), raw, "копия — точная сырая строка");
-  assert.deepEqual(await stored(a.page), V3);
-  assert.deepEqual(withoutEmptyDays(await a.page.evaluate(() => state)), V3);
+  assert.deepEqual(await stored(a.page), V4);
+  assert.deepEqual(withoutEmptyDays(await a.page.evaluate(() => state)), V4);
   assert.deepEqual(a.dialogs, []); assert.deepEqual(a.errors, []);
   await a.page.reload(); await a.page.waitForFunction(() => document.getElementById("view").children.length > 0);
   assert.equal(premigrateKeys(await storageKeys(a.page)).length, 1, "повторный запуск не делает новую копию");
-  assert.deepEqual(await stored(a.page), V3, "повторный запуск ничего не меняет");
+  assert.deepEqual(await stored(a.page), V4, "повторный запуск ничего не меняет");
   await a.close();
 });
 
@@ -121,14 +121,14 @@ test("копию сохранить не удалось: миграции нет
   await a.close();
 });
 
-test("чистый запуск: ничего не записывается до первого сохранения; знакомство, «Пропустити» сохраняет версию 3", async () => {
+test("чистый запуск: ничего не записывается до первого сохранения; знакомство, «Пропустити» сохраняет версию 4", async () => {
   const a = await openApp(browser);
   assert.deepEqual(await storageKeys(a.page), []);
-  assert.equal(await a.page.evaluate(() => state.schemaVersion), 3);
+  assert.equal(await a.page.evaluate(() => state.schemaVersion), 4);
   assert.equal(await a.page.locator("#view h2").textContent(), "Знайомство");
   await a.page.click("text=Пропустити, налаштую пізніше");
   let s = await stored(a.page);
-  assert.equal(s.schemaVersion, 3);
+  assert.equal(s.schemaVersion, 4);
   assert.equal(s.profile, null);
   assert.deepEqual(s.goals, { k: 2300, p: 210, f: 70, c: 208, w: 2500, target: 89 }, "цели по умолчанию, как раньше");
   await a.page.click("text=+250 мл");
@@ -140,28 +140,38 @@ test("чистый запуск: ничего не записывается до
   await a.close();
 });
 
-test("данные версии 1 при запуске переводятся в версию 3 с копией перед миграцией", async () => {
+test("данные версии 1 при запуске переводятся в версию 4 с копией перед миграцией", async () => {
   const raw = JSON.stringify(V1);
   const a = await openApp(browser, { seed: raw });
   const keys = premigrateKeys(await storageKeys(a.page));
   assert.equal(keys.length, 1);
   assert.equal(await a.page.evaluate(k => localStorage.getItem(k), keys[0]), raw);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
-test("данные версии 2 при запуске переводятся в версию 3 с копией перед миграцией", async () => {
+test("данные версии 2 при запуске переводятся в версию 4 с копией перед миграцией", async () => {
   const raw = JSON.stringify(V2);
   const a = await openApp(browser, { seed: raw });
   const keys = premigrateKeys(await storageKeys(a.page));
   assert.equal(keys.length, 1);
   assert.equal(await a.page.evaluate(k => localStorage.getItem(k), keys[0]), raw);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
-test("данные версии 3 при запуске не меняются и копия не создаётся", async () => {
+test("данные версии 3 при запуске переводятся в версию 4 с копией перед миграцией", async () => {
   const raw = JSON.stringify(V3);
+  const a = await openApp(browser, { seed: raw });
+  const keys = premigrateKeys(await storageKeys(a.page));
+  assert.equal(keys.length, 1);
+  assert.equal(await a.page.evaluate(k => localStorage.getItem(k), keys[0]), raw);
+  assert.deepEqual(await stored(a.page), V4);
+  await a.close();
+});
+
+test("данные версии 4 при запуске не меняются и копия не создаётся", async () => {
+  const raw = JSON.stringify(V4);
   const a = await openApp(browser, { seed: raw });
   assert.equal(await a.page.evaluate(() => localStorage.getItem("protocol-v1")), raw);
   assert.deepEqual(premigrateKeys(await storageKeys(a.page)), []);
@@ -169,7 +179,7 @@ test("данные версии 3 при запуске не меняются и
 });
 
 test("данные новее приложения: не трогаются, приложение предупреждает", async () => {
-  const raw = JSON.stringify({ ...V3, schemaVersion: 4, futureField: [1] });
+  const raw = JSON.stringify({ ...V4, schemaVersion: 5, futureField: [1] });
   const a = await openApp(browser, { seed: raw });
   await a.page.waitForTimeout(100);
   assert.equal(await a.page.evaluate(() => localStorage.getItem("protocol-v1")), raw);
@@ -191,35 +201,42 @@ async function importFile(a, content) {
 test("импорт старого файла (версия 0): мигрируется и заменяет данные", async () => {
   const a = await openApp(browser);
   assert.deepEqual(await importFile(a, V0), ["confirm: Замінити всі поточні дані резервною копією?"]);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
-test("импорт файла версии 1: мигрируется до версии 3", async () => {
+test("импорт файла версии 1: мигрируется до версии 4", async () => {
   const a = await openApp(browser);
   assert.deepEqual(await importFile(a, V1), ["confirm: Замінити всі поточні дані резервною копією?"]);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
-test("импорт файла версии 2: мигрируется до версии 3", async () => {
+test("импорт файла версии 2: мигрируется до версии 4", async () => {
   const a = await openApp(browser);
   assert.deepEqual(await importFile(a, V2), ["confirm: Замінити всі поточні дані резервною копією?"]);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
-test("импорт файла версии 3: данные как в файле", async () => {
+test("импорт файла версии 3: мигрируется до версии 4", async () => {
   const a = await openApp(browser);
   assert.deepEqual(await importFile(a, V3), ["confirm: Замінити всі поточні дані резервною копією?"]);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
+  await a.close();
+});
+
+test("импорт файла версии 4: данные как в файле", async () => {
+  const a = await openApp(browser);
+  assert.deepEqual(await importFile(a, V4), ["confirm: Замінити всі поточні дані резервною копією?"]);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
 test("импорт файла неизвестной новой версии: отказ с понятным сообщением, данные не меняются", async () => {
   const a = await openApp(browser, { seed: V3 });
-  assert.deepEqual(await importFile(a, { ...V3, schemaVersion: 4 }), ["alert: Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено."]);
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await importFile(a, { ...V4, schemaVersion: 5 }), ["alert: Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено."]);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
@@ -227,14 +244,14 @@ test("импорт: повреждённый файл и неправильно�
   const a = await openApp(browser, { seed: V3 });
   for (const bad of ["{not json", JSON.stringify({ ...V1, schemaVersion: "1" }), JSON.stringify({ ...V0, foods: [{ name: "x", k: "1" }] }), "[]"])
     assert.deepEqual(await importFile(a, bad), ["alert: Некоректний файл резервної копії."], bad.slice(0, 40));
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
 test("импорт: отказ в подтверждении ничего не меняет", async () => {
   const a = await openApp(browser, { seed: V3, confirm: false });
   await importFile(a, { ...V0, goals: { k: 1, p: 1, f: 1, c: 1 } });
-  assert.deepEqual(await stored(a.page), V3);
+  assert.deepEqual(await stored(a.page), V4);
   await a.close();
 });
 
@@ -244,7 +261,7 @@ test("экспорт содержит schemaVersion и все данные", asy
   const [dl] = await Promise.all([a.page.waitForEvent("download"), a.page.click("text=Експортувати дані")]);
   assert.match(dl.suggestedFilename(), /^protocol-\d{4}-\d\d-\d\d\.json$/);
   const data = JSON.parse(await (await import("node:fs/promises")).readFile(await dl.path(), "utf8"));
-  assert.deepEqual(withoutEmptyDays(data), V3, "как раньше, в экспорт попадает и пустой сегодняшний день");
+  assert.deepEqual(withoutEmptyDays(data), V4, "как раньше, в экспорт попадает и пустой сегодняшний день");
   await a.close();
 });
 
@@ -298,7 +315,7 @@ test("миграция 1 → 2 на 70 днях: итоги каждого дн�
       shown, goalsSame, history: after.goalHistory, again: JSON.stringify(migrate1613(JSON.parse(JSON.stringify(after)))) === JSON.stringify(after), stored: after,
       premigrate: Object.keys(localStorage).filter(k => k.startsWith("protocol-v1-premigrate-")).map(k => localStorage.getItem(k)) };
   }, raw);
-  assert.equal(r.schema, 3);
+  assert.equal(r.schema, 4);
   assert.deepEqual(r.after, r.before, "итоги всех прошлых дней");
   assert.deepEqual(r.shown, Object.values(r.before).map(t => { const { k, p, f, c } = JSON.parse(t); return JSON.stringify({ k, p, f, c }); }), "totals() показывает те же итоги");
   assert.ok(r.numbersSame, "калории, БЖВ, вес, режим и единицы записей не изменились");
@@ -350,7 +367,7 @@ test("миграция 2 → 3: копию сохранить не удалос�
 test("миграция 2 → 3: итоги и цели прошлых дней до и после совпадают; повторный запуск ничего не меняет", async () => {
   const a = await openApp(browser);
   const r = await a.page.evaluate(v2 => {
-    const m = migrate1613(v2);
+    const m = MIGRATIONS1613[2](JSON.parse(JSON.stringify(v2))); // the step 2 → 3 alone (3 → 4 adds `source`)
     const out = Object.keys(v2.days).map(d => [JSON.stringify(sum16(v2.days[d].food)) === JSON.stringify(sum16(m.days[d].food)),
       JSON.stringify(Norms1615.goalsOn(m.goalHistory, null, d)) === JSON.stringify(v2.goals)]);
     const step = MIGRATIONS1613[2](JSON.parse(JSON.stringify(m)));
