@@ -83,3 +83,14 @@ for (const width of WIDTHS) {
     await a.close();
   });
 }
+
+test("дата той же высоты, что соседние поля, и при другом шрифте (как на другом компьютере или iPhone)", async () => {
+  for (const font of ["serif", "monospace", "sans-serif"]) for (const size of [14, 16, 19]) {
+    const a = await open(390, true);
+    await a.page.addStyleTag({ content: `#profile1615 input{font-family:${font}!important;font-size:${size}px!important}` });
+    const h = await heights(a.page);
+    assert.ok(Math.abs(h.date - h.age) <= 1 && Math.abs(h.date - h.height) <= 1, `${font} ${size}px: ${JSON.stringify(h)}`);
+    assert.deepEqual(await outside(a.page), { out: [], page: 0 });
+    await a.close();
+  }
+});
