@@ -25,7 +25,14 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 #supp label.row{min-height:44px;gap:6px}
 .suppActions169{display:flex;flex-wrap:wrap;gap:10px}
 .suppActions169 button{flex:1 1 112px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
-</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.15</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+/* 1.16.16: profile form fits the card on iPhone (Safari gives date fields their own minimum width) */
+#profile1615,#profile1615>label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
+#profile1615 input,#profile1615 select,#profile1615 button{box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0}
+#profile1615 input[type=date]{display:block;-webkit-appearance:none;appearance:none;line-height:1.25;min-height:calc(1.25em + 26px);text-align:left}
+#profile1615 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+/* 1.16.16: the same gap between stacked buttons in every dialog */
+.dialog1616>button+button{margin-top:10px}
+</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.16</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 // ==== CALC MODULE 1614: START ====
 // The one place where calories, protein, fat and carbs are calculated (1.16.14).
@@ -452,7 +459,7 @@ function askNorms1615(r){
   return new Promise(resolve=>{
     const g=profileGoals1615(r),box=document.createElement('div');box.id='norms1615';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
     box.style.cssText='position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
-    box.innerHTML='<section style="max-width:420px;width:100%;max-height:90vh;overflow:auto"><h3 style="margin-top:0">Нові норми</h3><p><b>'+esc(normsText1615(g))+'</b></p>'+
+    box.innerHTML='<section class="dialog1616" style="max-width:420px;width:100%;max-height:90vh;overflow:auto"><h3 style="margin-top:0">Нові норми</h3><p><b>'+esc(normsText1615(g))+'</b></p>'+
       '<p class="muted">Зараз: '+esc(normsText1615(goalsOn1615(today())))+'</p>'+(r.teen?'<p class="muted">'+TEEN1615+'</p>':'')+warnings1615(r)+'<p class="muted">'+NOTE1615+'</p>'+
       '<p class="muted">Нові норми діятимуть з сьогоднішнього дня. Минулі дні не зміняться.</p>'+
       '<button type="button" class="primary wide" data-pick="apply">Застосувати</button><button type="button" class="wide" data-pick="keep">Залишити поточні</button></section>';
@@ -1372,7 +1379,7 @@ function cloudAsk1612(){
   return new Promise(resolve=>{
     const box=document.createElement('div');box.id='cloudAsk1612';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
     box.style.cssText='position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
-    box.innerHTML='<section style="max-width:420px;width:100%"><h3 style="margin-top:0">Дані відрізняються</h3><p class="muted">На цьому пристрої та в хмарі різні дані. Обери, які залишити. Інші буде замінено.</p><button type="button" class="wide" data-pick="device">Залишити дані з пристрою</button><button type="button" class="wide" style="margin-top:10px" data-pick="cloud">Взяти дані з хмари</button></section>';
+    box.innerHTML='<section class="dialog1616" style="max-width:420px;width:100%"><h3 style="margin-top:0">Дані відрізняються</h3><p class="muted">На цьому пристрої та в хмарі різні дані. Обери, які залишити. Інші буде замінено.</p><button type="button" class="wide" data-pick="device">Залишити дані з пристрою</button><button type="button" class="wide" data-pick="cloud">Взяти дані з хмари</button></section>';
     box.onclick=e=>{const pick=e.target?.dataset?.pick;if(pick){box.remove();resolve(pick)}};
     document.body.append(box);
   });

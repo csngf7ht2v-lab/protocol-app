@@ -16,9 +16,9 @@ const SECTIONS = [[0, "Твій день"], [1, "Харчування"], [6, "К
 // textContent: includes collapsed parts (meals in the diary are collapsed until tapped)
 const view = (page, tab) => page.evaluate(t => { setTab(t); return document.getElementById("view").textContent; }, tab);
 
-test("чистый запуск: версия 1.16.15, знакомство, все 8 разделов открываются без ошибок и без лишних запросов", async () => {
+test("чистый запуск: версия 1.16.16, знакомство, все 8 разделов открываются без ошибок и без лишних запросов", async () => {
   const a = await openApp(browser);
-  assert.equal(await a.page.textContent("h1"), "PROTOCOL / 1.16.15");
+  assert.equal(await a.page.textContent("h1"), "PROTOCOL / 1.16.16");
   assert.deepEqual(await a.page.$$eval("#nav button", b => b.map(x => x.textContent.slice(1))), ["Головна", "Харчування", "Калькулятор КБЖВ", "Рецепти", "Мої продукти та страви", "Добавки", "Особистий кабінет", "Налаштування"]);
   for (const [t, heading] of SECTIONS) assert.ok((await view(a.page, t)).startsWith(t === 0 ? "Знайомство" : heading), heading);
   assert.deepEqual(a.errors, []); assert.deepEqual(a.dialogs, []);
