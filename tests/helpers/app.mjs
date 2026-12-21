@@ -20,8 +20,9 @@ export const launch = () => chromium.launch();
 // confirm: answer for confirm() dialogs (default true).
 // push: fake answers of the main server (PUSH_URL), (method, path, body) => { status, json }; otherwise it is offline.
 export const PUSH = "https://protocol-push.ralliane1701.workers.dev";
-export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push } = {}) {
-  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 390, height: 844 } });
+// scale: screen pixel ratio (2 for sharp screenshots a person looks at).
+export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push, scale = 1 } = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: scale });
   const requests = [];
   await ctx.route("**/*", async route => {
     const req = route.request(), url = req.url();
