@@ -6,7 +6,7 @@ import http from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { launch, openApp, stored, storageKeys, ROOT, CLOUD, SITE } from "./helpers/app.mjs";
-import { V0, V1, V2 } from "./helpers/fixtures.mjs";
+import { V0, V1, V2, V3 } from "./helpers/fixtures.mjs";
 import { startWorker } from "../worker/test/harness.mjs";
 
 let browser;
@@ -16,11 +16,11 @@ const SECTIONS = [[0, "Твій день"], [1, "Харчування"], [6, "К
 // textContent: includes collapsed parts (meals in the diary are collapsed until tapped)
 const view = (page, tab) => page.evaluate(t => { setTab(t); return document.getElementById("view").textContent; }, tab);
 
-test("чистый запуск: версия 1.16.14, все 8 разделов открываются без ошибок и без лишних запросов", async () => {
+test("чистый запуск: версия 1.16.15, знакомство, все 8 разделов открываются без ошибок и без лишних запросов", async () => {
   const a = await openApp(browser);
-  assert.equal(await a.page.textContent("h1"), "PROTOCOL / 1.16.14");
+  assert.equal(await a.page.textContent("h1"), "PROTOCOL / 1.16.15");
   assert.deepEqual(await a.page.$$eval("#nav button", b => b.map(x => x.textContent.slice(1))), ["Головна", "Харчування", "Калькулятор КБЖВ", "Рецепти", "Мої продукти та страви", "Добавки", "Особистий кабінет", "Налаштування"]);
-  for (const [t, heading] of SECTIONS) assert.ok((await view(a.page, t)).startsWith(heading), heading);
+  for (const [t, heading] of SECTIONS) assert.ok((await view(a.page, t)).startsWith(t === 0 ? "Знайомство" : heading), heading);
   assert.deepEqual(a.errors, []); assert.deepEqual(a.dialogs, []);
   assert.ok(!a.requests.some(r => r.includes(CLOUD)), "в обычном режиме нет запросов к облаку");
   assert.deepEqual(a.requests.filter(r => !r.includes("github.io")), [], "запросов наружу нет");
@@ -43,7 +43,7 @@ test("запуск с данными версии 0: все разделы по�
   assert.match(await a.page.textContent("#view"), /82 кг/);
   for (const [t, heading] of SECTIONS) assert.ok((await view(a.page, t)).startsWith(heading), heading);
   assert.equal((await storageKeys(a.page)).filter(k => k.startsWith("protocol-v1-premigrate-")).length, 1);
-  assert.deepEqual(await stored(a.page), V2);
+  assert.deepEqual(await stored(a.page), V3);
   assert.deepEqual(a.errors, []); assert.deepEqual(a.dialogs, []);
   await a.close();
 });
@@ -78,7 +78,7 @@ test("?cloud=test: вход и выгрузка данных; в облако у
   const srv = await api(w, "GET", "/state", token);
   assert.equal(srv.version, 1);
   assert.deepEqual(JSON.parse(srv.state_json), await stored(a.page));
-  assert.equal(JSON.parse(srv.state_json).schemaVersion, 2);
+  assert.equal(JSON.parse(srv.state_json).schemaVersion, 3);
   assert.deepEqual(a.errors, []);
   await a.close();
 });
@@ -90,7 +90,7 @@ test("?cloud=test: в облаке те же данные от старой ве
   await login(a, "ui-old-device");
   await waitStatus(a, "Збережено в хмарі");
   assert.equal(await a.page.$("#cloudAsk1612"), null, "окна «Дані відрізняються» нет");
-  assert.deepEqual(await stored(a.page), V2);
+  assert.deepEqual(await stored(a.page), V3);
   await a.close();
 });
 
@@ -100,14 +100,15 @@ test("?cloud=test: пустое устройство берёт старые д�
   const a = await openApp(browser, { query: "?cloud=test", worker: w });
   await login(a, "ui-pull-old");
   await waitStatus(a, "Збережено в хмарі");
-  assert.deepEqual(await stored(a.page), V2);
+  assert.deepEqual(await stored(a.page), V3);
+  assert.equal(await view(a.page, 0).then(t => t.startsWith("Твій день")), true, "данные из облака — знакомство не показывается");
   assert.equal((await storageKeys(a.page)).filter(k => k.startsWith("protocol-v1-backup-")).length, 0, "локальных данных не было — копировать нечего");
   await a.close();
 });
 
 test("?cloud=test: в облаке данные новее приложения — не применяются, понятное сообщение", async () => {
   const w = await cloud();
-  await serverHas(w, "ui-newer", { ...V2, schemaVersion: 3 });
+  await serverHas(w, "ui-newer", { ...V3, schemaVersion: 4 });
   const a = await openApp(browser, { query: "?cloud=test", worker: w });
   await login(a, "ui-newer");
   await waitStatus(a, "Помилка синхронізації");

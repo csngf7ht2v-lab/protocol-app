@@ -15,3 +15,12 @@ const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v, (k,
 export const Calc = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, typeof v === "function" ? (...a) => {
   const r = v(...a); return typeof r === "object" && r !== null ? copy(r) : r;
 } : copy(v)]));
+
+// The norms module (1.16.15) runs in its own empty context together with the calculation module only.
+const n = html.match(/\/\/ ==== NORMS MODULE 1615: START ====\n([\s\S]*?)\/\/ ==== NORMS MODULE 1615: END ====/);
+if (!n) throw new Error("NORMS MODULE block not found in index.html");
+export const NORMS_SOURCE = n[1];
+const rawNorms = vm.runInContext(SOURCE + "\n" + NORMS_SOURCE + "\nNorms1615", vm.createContext(Object.create(null)));
+export const Norms = Object.fromEntries(Object.entries(rawNorms).map(([k, v]) => [k, typeof v === "function" ? (...a) => {
+  const r = v(...a); return typeof r === "object" && r !== null ? copy(r) : r;
+} : copy(v)]));

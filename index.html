@@ -25,7 +25,7 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 #supp label.row{min-height:44px;gap:6px}
 .suppActions169{display:flex;flex-wrap:wrap;gap:10px}
 .suppActions169 button{flex:1 1 112px;min-height:44px;white-space:normal;overflow-wrap:anywhere}
-</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.14</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.15</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 // ==== CALC MODULE 1614: START ====
 // The one place where calories, protein, fat and carbs are calculated (1.16.14).
@@ -39,6 +39,13 @@ const Calc1614=(()=>{
   const clean=v=>Number.isFinite(v)?Number(v.toFixed(10)):0;
   const pick=x=>Object.fromEntries(KEYS.map(k=>[k,num(x?.[k])]));
   // Display rounding to 0.1, decimal half up: 1.05 → 1.1, also when 1.05 was computed as 1.0499999999999998.
+  // Rounding to a step (10 kcal, 1 g, 50 ml) the same decimal way: 1845 → 1850 with step 10.
+  function roundStep(v,step){
+    v=Number(v);
+    if(!Number.isFinite(v)||!(step>0))return NaN;
+    const r=clean(Math.round(Number((Math.abs(v)/step).toPrecision(12)))*step);
+    return v<0&&r?-r:r;
+  }
   function round1(v){
     v=Number(v);
     if(!Number.isFinite(v))return Math.round(v*10)/10;
@@ -110,10 +117,132 @@ const Calc1614=(()=>{
     const full=sum(items.map(portion)),grams=round1(full.grams*percent/100),s=share(full,full.grams,grams);
     return {full:{grams:full.grams,...pick(full)},portion:{grams,...s.portion},per100:s.per100};
   }
-  return Object.freeze({KEYS,num,clean,round1,scale,per100Of,parts,sum,portion,share,fromForm,base,resize,plate});
+  return Object.freeze({KEYS,num,clean,round1,roundStep,scale,per100Of,parts,sum,portion,share,fromForm,base,resize,plate});
 })();
 // ==== CALC MODULE 1614: END ====
-const defaults=()=>({schemaVersion:SCHEMA1613,goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[]});
+// ==== NORMS MODULE 1615: START ====
+// Профиль → ориентировочные нормы и цели по датам. Чистые функции: без экрана и хранилища.
+// Все числа, которые стоит проверить, — в N ниже. Округление — общим Calc1614.roundStep, и только в конце.
+const Norms1615=(()=>{
+  const N=Object.freeze({
+    // Базовый обмен (Миффлин – Сан Жеор): 10 × вес(кг) + 6,25 × рост(см) − 5 × возраст(лет) + поправка пола.
+    BMR_WEIGHT:10, BMR_HEIGHT:6.25, BMR_AGE:5,
+    BMR_SEX:Object.freeze({m:5,f:-161}),            // мужчина +5, женщина −161
+    // Коэффициенты активности: суточный расход («поддерживающая калорийность») = обмен × коэффициент.
+    ACTIVITY:Object.freeze({1:1.2,2:1.375,3:1.55,4:1.725,5:1.9}),
+    // Цели: изменение калорий от поддерживающей (−0,15 = −15%) и белок, г на кг веса.
+    GOALS:Object.freeze({
+      loss:Object.freeze({delta:-0.15,protein:1.8}),     // Схуднення
+      maintain:Object.freeze({delta:0,protein:1.6}),     // Підтримання ваги
+      cut:Object.freeze({delta:-0.20,protein:2.2}),      // Сушка
+      gain:Object.freeze({delta:0.10,protein:1.8})       // Набір маси
+    }),
+    MAX_DEFICIT:0.25,                               // дефицит никогда не больше 25% от поддерживающей
+    KCAL_FLOOR:Object.freeze({f:1200,m:1500}),      // нижняя граница калорий: женщины 1200, мужчины 1500
+    FAT_SHARE:0.25,                                 // жиры — 25% калорий; углеводы — остаток
+    KCAL_PER_G:Object.freeze({p:4,f:9,c:4}),        // ккал в 1 г белка, жира, углеводов
+    PROTEIN_BMI:25,                                 // ИМТ выше 25: белок от веса, который даёт ИМТ 25 при этом росте
+    WATER_ML_PER_KG:30, WATER_STEP:50,              // вода: 30 мл на кг, округление до 50 мл
+    KCAL_STEP:10, GRAM_STEP:1,                      // калории — до 10 ккал, граммы — до целого
+    TOLERANCE_KCAL:2,                               // расчёт: калории и БЖУ сходятся с точностью 2 ккал
+    MANUAL_TOLERANCE_KCAL:10, MANUAL_TOLERANCE_SHARE:0.02, // ручные цели: предупреждение при расхождении больше max(10 ккал, 2%)
+    MIN_TARGET_BMI:18.5,                            // целевой вес ниже ИМТ 18,5 — предупреждение (не запрет)
+    AGE_MIN:14, AGE_ADULT:18, AGE_MAX:100,          // до 14 — без норм; 14–17 — подросток; не больше 100
+    AGE_INPUT_MIN:1,
+    HEIGHT:Object.freeze([120,230]),                // рост, см
+    WEIGHT:Object.freeze([30,300]),                 // вес и целевой вес, кг
+    TEEN_GOALS:Object.freeze(['maintain','gain'])   // подросткам: только поддержание и набор
+  });
+  const R=Calc1614.roundStep;
+  const fin=v=>typeof v==='number'&&Number.isFinite(v);
+  const isDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s+'T00:00:00Z'));
+  // Full years between two dates YYYY-MM-DD.
+  function fullYears(from,to){
+    const [a,b,c]=from.split('-').map(Number),[x,y,z]=to.split('-').map(Number);
+    return x-a-((y<b||(y===b&&z<c))?1:0);
+  }
+  // Age on a date: from the birth date, or the age given on ageDate plus the full years since then.
+  function ageOn(p,on){
+    if(!p||typeof p!=='object'||!isDate(on))return NaN;
+    if(p.birthDate!=null)return isDate(p.birthDate)&&p.birthDate<=on?fullYears(p.birthDate,on):NaN;
+    if(Number.isInteger(p.age)&&isDate(p.ageDate))return p.age+Math.max(0,fullYears(p.ageDate,on));
+    return NaN;
+  }
+  const bmi=(w,h)=>w/((h/100)**2);
+  const weightAtBmi=(b,h)=>b*(h/100)**2;
+  const inRange=(v,[lo,hi])=>fin(v)&&v>=lo&&v<=hi;
+  const goalsForAge=age=>fin(age)&&age<N.AGE_ADULT?[...N.TEEN_GOALS]:Object.keys(N.GOALS);
+  // Error codes of a profile (empty list = the profile can be saved).
+  function check(p,on){
+    if(!p||typeof p!=='object')return ['sex','age','height','weight','activity','goal'];
+    const e=[],age=ageOn(p,on);
+    if(!['m','f'].includes(p.sex))e.push('sex');
+    if(p.birthDate!=null&&(!isDate(p.birthDate)||!(p.birthDate<=on)))e.push('birthDate');
+    else if(!Number.isInteger(age)||age<N.AGE_INPUT_MIN||age>N.AGE_MAX)e.push('age');
+    if(!inRange(p.height,N.HEIGHT))e.push('height');
+    if(!inRange(p.weight,N.WEIGHT))e.push('weight');
+    if(p.target!=null&&!inRange(p.target,N.WEIGHT))e.push('target');
+    if(!Object.prototype.hasOwnProperty.call(N.ACTIVITY,p.activity))e.push('activity');
+    if(!Object.prototype.hasOwnProperty.call(N.GOALS,p.goal))e.push('goal');
+    else if(Number.isInteger(age)&&age>=N.AGE_MIN&&!goalsForAge(age).includes(p.goal))e.push('teenGoal');
+    return e;
+  }
+  // Norms for a profile on a date. status: 'invalid' (errors), 'child' (under 14: no norms) or 'ok'.
+  function calc(p,on){
+    const errors=check(p,on);
+    if(errors.length)return {status:'invalid',errors};
+    const age=ageOn(p,on);
+    if(age<N.AGE_MIN)return {status:'child',age};
+    const g=N.GOALS[p.goal],warnings=[];
+    const bmr=N.BMR_WEIGHT*p.weight+N.BMR_HEIGHT*p.height-N.BMR_AGE*age+N.BMR_SEX[p.sex];
+    const tdee=bmr*N.ACTIVITY[p.activity];
+    let kcal=tdee*(1+Math.max(g.delta,-N.MAX_DEFICIT));
+    const floor=N.KCAL_FLOOR[p.sex];
+    if(kcal<floor){kcal=floor;warnings.push('floor')}
+    const k=R(kcal,N.KCAL_STEP);
+    let proteinWeight=p.weight;
+    if(bmi(p.weight,p.height)>N.PROTEIN_BMI){proteinWeight=weightAtBmi(N.PROTEIN_BMI,p.height);warnings.push('proteinBmi')}
+    const pr=R(g.protein*proteinWeight,N.GRAM_STEP);
+    const f=R(k*N.FAT_SHARE/N.KCAL_PER_G.f,N.GRAM_STEP);
+    let c=R((k-pr*N.KCAL_PER_G.p-f*N.KCAL_PER_G.f)/N.KCAL_PER_G.c,N.GRAM_STEP);
+    if(c<0){c=0;warnings.push('carbs')}
+    const w=R(N.WATER_ML_PER_KG*p.weight,N.WATER_STEP);
+    const minTarget=R(weightAtBmi(N.MIN_TARGET_BMI,p.height),0.1);
+    if(p.target!=null&&p.target<weightAtBmi(N.MIN_TARGET_BMI,p.height))warnings.push('targetBmi');
+    return {status:'ok',age,teen:age<N.AGE_ADULT,bmr,tdee,goals:{k,p:pr,f,c,w},warnings,minTarget,proteinWeight};
+  }
+  const kcalOf=g=>N.KCAL_PER_G.p*g.p+N.KCAL_PER_G.f*g.f+N.KCAL_PER_G.c*g.c;
+  // Manual goals: calories against Б/Ж/В. Returns the difference in kcal when it is above the tolerance, else 0.
+  function mismatch(g){
+    const d=Math.abs(kcalOf(g)-g.k);
+    return d>Math.max(N.MANUAL_TOLERANCE_KCAL,N.MANUAL_TOLERANCE_SHARE*g.k)?d:0;
+  }
+  // ---- Goals by date. history: [{from:'YYYY-MM-DD',k,p,f,c,w,target,source:'manual'|'profile'}].
+  const GOAL_KEYS=Object.freeze(['k','p','f','c','w','target']);
+  const validRecord=r=>!!r&&typeof r==='object'&&isDate(r.from)&&GOAL_KEYS.every(k=>fin(r[k])&&r[k]>=0)&&['manual','profile'].includes(r.source);
+  // The record in force on the date; before the first record — the first one; no valid record — fallback.
+  function recordOn(history,on){
+    const list=(Array.isArray(history)?history:[]).filter(validRecord);
+    if(!list.length)return null;
+    let best=null;
+    for(const r of list)if(r.from<=on&&(!best||r.from>=best.from))best=r;
+    return best||list.reduce((a,b)=>b.from<a.from?b:a);
+  }
+  function goalsOn(history,fallback,on){
+    const r=recordOn(history,on);
+    return r?Object.fromEntries(GOAL_KEYS.map(k=>[k,r[k]])):fallback;
+  }
+  // New goals from a date on: records from that date and later are replaced, earlier ones stay.
+  function addRecord(history,goals,from,source){
+    const kept=(Array.isArray(history)?history:[]).filter(r=>!(r&&typeof r==='object'&&typeof r.from==='string'&&r.from>=from));
+    return [...kept,{from,...Object.fromEntries(GOAL_KEYS.map(k=>[k,goals[k]])),source}].sort((a,b)=>String(a.from).localeCompare(String(b.from)));
+  }
+  return Object.freeze({N,ageOn,bmi,weightAtBmi,goalsForAge,check,calc,kcalOf,mismatch,GOAL_KEYS,validRecord,recordOn,goalsOn,addRecord});
+})();
+// ==== NORMS MODULE 1615: END ====
+const defaults=()=>({schemaVersion:SCHEMA1613,goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[],profile:null,goalHistory:[{from:FIRST_GOALS1615,k:2300,p:210,f:70,c:208,w:2500,target:89,source:'manual'}]});
+// Start date of the first goals record when the data has no days (any earlier date works the same).
+const FIRST_GOALS1615='2000-01-01';
 // ---- Data schema (1.16.13). MIGRATIONS1613[N] turns data of version N into version N+1.
 // To change the data format, add one function at the end of the list; nothing else needs editing.
 // Every step must only add what is missing and give the same result when it runs again.
@@ -149,6 +278,18 @@ const MIGRATIONS1613=[
     if(x.days&&typeof x.days==='object')for(const d of Object.values(x.days))if(d&&Array.isArray(d.food))d.food.forEach(add);
     if(Array.isArray(x.favorites))x.favorites.forEach(add);
     if(Array.isArray(x.foods))x.foods.forEach(add);
+    return x;
+  },
+  // 2 → 3 (1.16.15): profile (none yet) and the history of goals. The first record holds the current goals
+  // from the earliest date in the data, so past days keep exactly the goals they were shown with.
+  function v2to3(x){
+    if(!Object.prototype.hasOwnProperty.call(x,'profile'))x.profile=null;
+    if(!Array.isArray(x.goalHistory)){
+      const days=x.days&&typeof x.days==='object'?Object.keys(x.days):[];
+      const first=days.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0]||FIRST_GOALS1615;
+      const g=x.goals&&typeof x.goals==='object'?x.goals:{};
+      x.goalHistory=[{from:first,k:g.k,p:g.p,f:g.f,c:g.c,w:g.w,target:g.target,source:'manual'}];
+    }
     return x;
   }
 ];
@@ -193,6 +334,7 @@ function load1613(){
   try{localStorage.setItem(key,JSON.stringify(m))}catch{}
   return m;
 }
+let onboarding1615=(()=>{try{return localStorage.getItem(key)===null}catch{return false}})();
 let state=load1613();let date=today(),tab=0;
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{alert('Не вдалося зберегти дані.');return}cloudSaved1612()}, day=()=>state.days[date]??=({food:[],water:0,done:[],weight:null}), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])), n=x=>Number(x)||0, fmt=x=>Calc1614.round1(x);
 let cabinetPage163='home';
@@ -202,11 +344,136 @@ function openCabinet163(page){
 function cabinHome163(g){
   const rows=[
     ['progress','Прогрес','Вага, графік та історія'],
+    ['profile','Профіль',profileHint1615()],
     ['goals','Щоденні цілі',g.k+' ккал · '+g.w+' мл · '+g.target+' кг'],
     ['data','Мої дані','Резервна копія та скидання']
   ];
   return '<h2>Особистий кабінет</h2><section class="account163">'+rows.map(([id,title,hint])=>
     `<button type="button" onclick="openCabinet163('${id}')"><span><strong>${title}</strong><small>${esc(hint)}</small></span><span aria-hidden="true">›</span></button>`).join('')+'</section>'+cloudCabinet1612();
+}
+// ---- 1.16.15: profile, goals by date, the norms offer. Calculations are in Norms1615; here only fields and screens.
+const NOTE1615='Орієнтовні значення, не є медичною рекомендацією. Якщо є захворювання, вагітність або ти приймаєш ліки, порадься з лікарем.';
+const CHILD1615='PROTOCOL не підходить для дітей до 14 років, тому норми не розраховуються. Щодо харчування порадься з батьками або лікарем.';
+const TEEN1615='Для підлітків 14–17 років розрахунок орієнтовний. Доступні цілі: «Підтримання ваги» та «Набір маси».';
+const ACTIVITY1615=[[1,'Мало руху (сидяча робота, без тренувань)'],[2,'Легка активність (тренування 1–3 рази на тиждень)'],[3,'Помірна активність (3–5 разів на тиждень)'],[4,'Висока активність (6–7 разів на тиждень)'],[5,'Дуже висока (фізична праця або 2 тренування на день)']];
+const GOAL_NAMES1615={loss:'Схуднення',maintain:'Підтримання ваги',cut:'Сушка',gain:'Набір маси'};
+const ERRORS1615={sex:'Обери стать.',birthDate:'Перевір дату народження: вона не може бути в майбутньому.',age:'Вкажи вік від 1 до 100 років (цілим числом) або дату народження.',height:'Зріст має бути від 120 до 230 см.',weight:'Поточна вага має бути від 30 до 300 кг.',target:'Цільова вага має бути від 30 до 300 кг або залиш поле порожнім.',activity:'Обери рівень активності.',goal:'Обери ціль.',teenGoal:'Для віку 14–17 років доступні лише цілі «Підтримання ваги» та «Набір маси».'};
+function recordOn1615(d){return Norms1615.recordOn(state.goalHistory,d)}
+function goalsOn1615(d){return Norms1615.goalsOn(state.goalHistory,state.goals,d)}
+// New goals from today; earlier days keep theirs.
+function setGoals1615(goals,source){
+  state.goalHistory=Norms1615.addRecord(state.goalHistory,goals,today(),source);
+  state.goals=Object.fromEntries(Norms1615.GOAL_KEYS.map(k=>[k,goals[k]]));
+}
+function profileHint1615(){
+  const p=state.profile;if(!p||typeof p!=='object')return 'Заповни профіль';
+  const age=Norms1615.ageOn(p,today());
+  return [GOAL_NAMES1615[p.goal],Number.isFinite(age)?age+' р.':'',Number.isFinite(p.weight)?p.weight+' кг':''].filter(Boolean).join(' · ');
+}
+function warnings1615(r){
+  const t={floor:'Розрахунок дав менше мінімуму, тому норму піднято до '+(state.profile?.sex==='m'?1500:1200)+' ккал. Нижче не опускай без лікаря.',
+    proteinBmi:'Білок розраховано від ваги, що відповідає ІМТ 25 для твого зросту.',
+    carbs:'Вуглеводів за розрахунком не лишилося. Перевір дані профілю.',
+    targetBmi:'Цільова вага нижча за '+fmt(r.minTarget)+' кг (ІМТ 18,5 для твого зросту). Це може бути недостатня вага.'};
+  return r.warnings.map(w=>'<p class="overdue">'+esc(t[w])+'</p>').join('');
+}
+const normsText1615=g=>g.k+' ккал · Б '+g.p+' / Ж '+g.f+' / В '+g.c+' г · вода '+g.w+' мл';
+// The norms the profile gives, as goals; target weight from the profile or the current one.
+function profileGoals1615(r){return {...r.goals,target:state.profile.target??goalsOn1615(today()).target}}
+function normsDiffer1615(r){const now=goalsOn1615(today()),next=profileGoals1615(r);return Norms1615.GOAL_KEYS.some(k=>now[k]!==next[k])}
+function profileForm1615(p,first){
+  p=p&&typeof p==='object'?p:{};
+  const age=p.birthDate?'':Number.isFinite(Norms1615.ageOn(p,today()))?Norms1615.ageOn(p,today()):'';
+  const num=(label,name,val,hint='')=>'<label>'+label+'<input name="'+name+'" type="number" inputmode="decimal" step="any" value="'+esc(val??'')+'"'+hint+'></label>';
+  const opt=(v,t,sel)=>'<option value="'+v+'"'+(String(sel)===String(v)?' selected':'')+'>'+esc(t)+'</option>';
+  return '<form id="profile1615" novalidate>'+
+    '<label>Стать<select name="sex">'+opt('','Обери',p.sex??'')+opt('f','Жіноча',p.sex)+opt('m','Чоловіча',p.sex)+'</select></label>'+
+    '<label>Дата народження<input name="birthDate" type="date" max="'+today()+'" value="'+esc(p.birthDate||'')+'"></label>'+
+    num('Або вік, років','age',age,' inputmode="numeric" step="1"')+
+    '<small class="muted">Не хочеш вказувати дату народження — вкажи лише вік.</small>'+
+    num('Зріст, см','height',p.height)+num('Поточна вага, кг','weight',p.weight)+num('Цільова вага, кг (необов’язково)','target',p.target)+
+    '<label>Рівень активності<select name="activity">'+opt('','Обери',p.activity??'')+ACTIVITY1615.map(([v,t])=>opt(v,t,p.activity)).join('')+'</select></label>'+
+    '<label>Ціль<select name="goal">'+opt('','Обери',p.goal??'')+Object.entries(GOAL_NAMES1615).map(([v,t])=>opt(v,t,p.goal)).join('')+'</select></label>'+
+    '<p class="muted" id="teen1615" hidden>'+TEEN1615+'</p>'+
+    '<p class="overdue" id="profileMsg1615" role="status" hidden></p>'+
+    '<button class="primary wide">Зберегти профіль</button>'+
+    (first?'<button type="button" class="wide" onclick="skip1615()">Пропустити, налаштую пізніше</button>':'')+
+    '</form>';
+}
+function readProfile1615(form){
+  const a=form.elements,num=v=>{v=String(v).trim().replace(',','.');return v===''?null:Number(v)};
+  const birthDate=a.birthDate.value||null,age=num(a.age.value);
+  return {sex:a.sex.value,birthDate,age:birthDate?null:age,ageDate:birthDate||age===null?null:today(),
+    height:num(a.height.value),weight:num(a.weight.value),target:num(a.target.value),
+    activity:a.activity.value===''?null:Number(a.activity.value),goal:a.goal.value||null};
+}
+function bindProfile1615(){
+  const form=$('profile1615'),msg=$('profileMsg1615');
+  // Teenagers: «Схуднення» and «Сушка» are hidden.
+  const teen=()=>{
+    const age=Norms1615.ageOn(readProfile1615(form),today()),allowed=Number.isInteger(age)&&age>=14?Norms1615.goalsForAge(age):Object.keys(GOAL_NAMES1615);
+    const isTeen=Number.isInteger(age)&&age>=14&&age<18;
+    $('teen1615').hidden=!isTeen;
+    for(const o of form.elements.goal.options)if(o.value){o.hidden=!allowed.includes(o.value);o.disabled=o.hidden}
+    if(form.elements.goal.value&&!allowed.includes(form.elements.goal.value))form.elements.goal.value='';
+  };
+  form.addEventListener('input',teen);form.addEventListener('change',teen);teen();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const p=readProfile1615(form),errors=Norms1615.check(p,today());
+    if(errors.length){msg.textContent=errors.map(x=>ERRORS1615[x]).join(' ');msg.hidden=false;return}
+    const first=onboarding1615;
+    onboarding1615=false;
+    act(()=>{state.profile=p;if(first){tab=3;cabinetPage163='profile'}});
+    offerNorms1615();
+  };
+}
+function skip1615(){onboarding1615=false;act(()=>{})}
+function onboarding1615View(){
+  return '<h2>Знайомство</h2><section><h3>Твій профіль</h3><p class="muted">Розкажи про себе — PROTOCOL розрахує орієнтовні норми калорій, БЖВ і води. Нічого не застосовується без твого підтвердження.</p>'+profileForm1615(null,true)+'</section>';
+}
+function profilePage1615(){
+  const p=state.profile&&typeof state.profile==='object'?state.profile:null;
+  let norms='';
+  if(p){
+    const r=Norms1615.calc(p,today());
+    if(r.status==='child')norms='<section><h3>Норми</h3><p class="overdue">'+CHILD1615+'</p></section>';
+    else if(r.status==='invalid')norms='<section><h3>Норми</h3><p class="overdue">'+esc(r.errors.map(x=>ERRORS1615[x]).join(' '))+'</p></section>';
+    else norms='<section><h3>Розрахунок за профілем</h3><div class="big">'+r.goals.k+' ккал</div><p>Б '+r.goals.p+' / Ж '+r.goals.f+' / В '+r.goals.c+' г · Вода '+r.goals.w+' мл</p>'+
+      '<p class="muted">Базовий обмін ≈ '+Calc1614.roundStep(r.bmr,10)+' ккал · Витрата за добу ≈ '+Calc1614.roundStep(r.tdee,10)+' ккал · Ціль: '+GOAL_NAMES1615[p.goal]+'</p>'+
+      (r.teen?'<p class="muted">'+TEEN1615+'</p>':'')+warnings1615(r)+'<p class="muted">'+NOTE1615+'</p>'+
+      (normsDiffer1615(r)?'<button class="primary wide" onclick="offerNorms1615()">Застосувати ці норми</button>':'<p class="muted">Ці норми вже застосовано.</p>')+'</section>';
+  }
+  return '<h2>Профіль</h2>'+(p?'':'<section><h3>Заповни профіль</h3><p class="muted">Вкажи стать, вік, зріст, вагу, активність і ціль — PROTOCOL розрахує орієнтовні норми калорій, БЖВ і води.</p></section>')+
+    '<section>'+profileForm1615(p,false)+'</section>'+norms;
+}
+// «Нові норми»: nothing is applied without «Застосувати».
+function askNorms1615(r){
+  return new Promise(resolve=>{
+    const g=profileGoals1615(r),box=document.createElement('div');box.id='norms1615';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
+    box.style.cssText='position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML='<section style="max-width:420px;width:100%;max-height:90vh;overflow:auto"><h3 style="margin-top:0">Нові норми</h3><p><b>'+esc(normsText1615(g))+'</b></p>'+
+      '<p class="muted">Зараз: '+esc(normsText1615(goalsOn1615(today())))+'</p>'+(r.teen?'<p class="muted">'+TEEN1615+'</p>':'')+warnings1615(r)+'<p class="muted">'+NOTE1615+'</p>'+
+      '<p class="muted">Нові норми діятимуть з сьогоднішнього дня. Минулі дні не зміняться.</p>'+
+      '<button type="button" class="primary wide" data-pick="apply">Застосувати</button><button type="button" class="wide" data-pick="keep">Залишити поточні</button></section>';
+    box.onclick=e=>{const pick=e.target?.dataset?.pick;if(pick){box.remove();resolve(pick)}};
+    document.body.append(box);
+  });
+}
+async function offerNorms1615(){
+  if(!state.profile||$('norms1615'))return;
+  const r=Norms1615.calc(state.profile,today());
+  if(r.status!=='ok'||!normsDiffer1615(r))return;
+  if(await askNorms1615(r)==='apply')act(()=>setGoals1615(profileGoals1615(r),'profile'));
+}
+// A new current weight on the weight chart: offer it to the profile (nothing changes without «OK»).
+function weightProfile1615(v){
+  const p=state.profile;
+  if(!p||typeof p!=='object'||v===p.weight||v<30||v>300)return;
+  if(Object.entries(state.days).some(([k,d])=>k>date&&Number.isFinite(d?.weight)))return;
+  if(!confirm('Оновити вагу в профілі? Було '+p.weight+' кг, стало '+v+' кг.'))return;
+  act(()=>{state.profile={...p,weight:v}});
+  offerNorms1615();
 }
 function appearance163(){
   return `<h2>Налаштування</h2><section class="prefs163">
@@ -436,8 +703,8 @@ let calcMode19="menu";function chooseCalc19(m){keepDish();if(m!=='ingredient')re
   const [year,month,day]=iso.split('-');
   return Number(day)+' '+['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'][Number(month)-1]+' '+year;
 }
-function render(){stopBarcode();const progressTop164=$('progressTop164');if(progressTop164){progressTop164.hidden=true;progressTop164.innerHTML='';}if($('dayBar163'))$('dayBar163').hidden=tab===4||(tab===3&&cabinetPage163!=='progress');let d=day(),g=state.goals,t=totals();$('date').value=date;$('dateText166').textContent=progressDate166(date);$('nav').innerHTML=[0,1,6,5,7,2,3,4].map(i=>[tabs[i],i]).map(([x,i])=>'<button class="'+(i===tab?'active':'')+'" onclick="setTab('+i+')"><b>'+icons[i]+'</b>'+x+'</button>').join('');let h='';
-if(tab===0){h='<h2>Твій день</h2><section><small>СПОЖИТО КАЛОРІЙ</small><div class="big">'+fmt(t.k)+'</div><div class="muted">Ціль: '+g.k+' ккал · '+(g.k>=t.k?'Залишилось '+fmt(g.k-t.k):'Перевищення '+fmt(t.k-g.k))+'</div><progress max="'+Math.max(1,g.k)+'" value="'+t.k+'"></progress>'+bar('Білки',t.p,g.p,'г')+bar('Жири',t.f,g.f,'г')+bar('Вуглеводи',t.c,g.c,'г')+'</section><section><h3>Водний баланс</h3>'+bar('Вода',d.water,g.w,'мл')+'<div class="row"><button onclick="water(-250)">−250</button><button class="primary" onclick="water(250)">+250 мл</button><button onclick="water(500)">+500 мл</button></div></section><section><h3>Добавки</h3>'+suppList()+'<button class="wide" onclick="setTab(2)">Керувати добавками</button></section>'}
+function render(){stopBarcode();const progressTop164=$('progressTop164');if(progressTop164){progressTop164.hidden=true;progressTop164.innerHTML='';}if($('dayBar163'))$('dayBar163').hidden=tab===4||(tab===3&&cabinetPage163!=='progress');let d=day(),g=goalsOn1615(date),t=totals();$('date').value=date;$('dateText166').textContent=progressDate166(date);$('nav').innerHTML=[0,1,6,5,7,2,3,4].map(i=>[tabs[i],i]).map(([x,i])=>'<button class="'+(i===tab?'active':'')+'" onclick="setTab('+i+')"><b>'+icons[i]+'</b>'+x+'</button>').join('');let h='';
+if(tab===0&&onboarding1615)h=onboarding1615View();else if(tab===0){h='<h2>Твій день</h2><section><small>СПОЖИТО КАЛОРІЙ</small><div class="big">'+fmt(t.k)+'</div><div class="muted">Ціль: '+g.k+' ккал · '+(g.k>=t.k?'Залишилось '+fmt(g.k-t.k):'Перевищення '+fmt(t.k-g.k))+'</div><progress max="'+Math.max(1,g.k)+'" value="'+t.k+'"></progress>'+bar('Білки',t.p,g.p,'г')+bar('Жири',t.f,g.f,'г')+bar('Вуглеводи',t.c,g.c,'г')+'</section><section><h3>Водний баланс</h3>'+bar('Вода',d.water,g.w,'мл')+'<div class="row"><button onclick="water(-250)">−250</button><button class="primary" onclick="water(250)">+250 мл</button><button onclick="water(500)">+500 мл</button></div></section><section><h3>Добавки</h3>'+suppList()+'<button class="wide" onclick="setTab(2)">Керувати добавками</button></section>'}
 if(tab===1){h='<h2>Харчування</h2><section>'+bar('Калорії',t.k,g.k,'ккал')+'<p>'+macros16(t)+'</p><button class="primary wide" onclick="setTab(6)">+ Додати їжу</button></section>'+summary16()+diary167(d.food)+copyPanel16()}
 
 if(tab===6&&calcMode19==='plate')h=photoPanel15();else if(tab===6){h='<h2>Калькулятор КБЖВ</h2>'+(calcMode19==='menu'?calcMenu19()+recentPanel13():'<button class="wide" onclick="chooseCalc19(&quot;menu&quot;)">‹ Способи додавання</button>')+(foodView==='dish'&&calcMode19!=='menu'?recipeList18():'')+'<section id="singlePanel" '+(foodView==='dish'||calcMode19==='menu'?'hidden':'')+'><h3>Додати продукт або страву</h3><div class="barcode" id="barcodeBlock19"><h3>Штрихкод</h3><label>Номер штрихкоду<input id="barcode" type="text" inputmode="numeric" maxlength="14" placeholder="482…"></label><button type="button" class="primary wide" id="barcodeLookup">Знайти продукт</button><button type="button" class="wide" id="barcodeCamera">Сканувати камерою</button><button type="button" class="wide" id="barcodeStop" hidden>Закрити камеру</button><video id="barcodeVideo" playsinline muted hidden></video><p class="muted" id="barcodeStatus" role="status">Дані: Open Food Facts. Потрібен інтернет. Перевір значення за етикеткою.</p></div><div class="calcBlock" id="photoBlock19"><label>Фото таблиці харчової цінності<input id="labelPhoto" type="file" accept="image/*"></label><p class="muted">Фото надсилається до OpenAI через захищений сервер для платного AI-розпізнавання. Знімай таблицю крупним планом без відблисків.</p><p id="ocrStatus" class="muted" role="status">Зроби фото або обери з галереї.</p><img id="labelPreview" hidden alt="Фото етикетки" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px"><details id="ocrDetails" hidden><summary>Дані з етикетки</summary><pre id="ocrText" style="white-space:pre-wrap"></pre></details></div><form id="food"><label>Назва<input name="name" required maxlength="100"></label><label>Прийом їжі<select name="meal"><option>Сніданок</option><option>Обід</option><option>Вечеря</option><option>Перекус</option></select></label>'+ (catalog().length?'<label id="savedBlock19">Збережені продукти<select id="preset"><option value="">Обрати продукт</option>'+catalog().map((x,i)=>'<option value="'+i+'">'+esc(x.name)+'</option>').join('')+'</select></label>':'')+'<div style="display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px"><label>Розрахунок<select name="mode" id="mode"><option value="portion">На всю порцію</option><option value="100">На 100 г</option></select></label>'+unitSelect('unit')+'</div><div id="gramsBox"><label><span id="qtyTitle"></span><input name="grams" type="number" inputmode="decimal" min="0" step="any"></label></div><small id="editHint13" hidden>У старому записі збережено КБЖВ усієї порції. Якщо це цифри з етикетки на 100 г або 100 мл, вибери відповідний розрахунок. Числа в полях залишаться ті самі.</small><b id="basis13"></b><div class="grid">'+field('Калорії, ккал','k')+field('Білки, г','p')+field('Жири, г','f')+field('Вуглеводи, г','c')+'</div><div id="preview" class="muted" aria-live="polite"></div><label class="row"><span>Зберегти продукт у базі</span><input class="check" type="checkbox" name="remember"></label><button class="primary">Додати</button><button id="cancel13" type="button" hidden onclick="setTab(1)">Скасувати</button></form></section>'+(foodView==='dish'&&calcMode19!=='menu'?dishPanel():'')}
@@ -447,10 +714,11 @@ if(tab===3){
  const back163='<button type="button" class="cabBack164" onclick="openCabinet163(\'home\')">Особистий кабінет</button>';
  if(cabinetPage163==='progress'){let weights=Object.entries(state.days).filter(([k,v])=>v.weight!==null&&Number.isFinite(v.weight)).sort();let last=weights.at(-1);h='<section><small>ОСТАННЯ ВАГА</small><div class="big">'+(last?last[1].weight+' кг':'—')+'</div><p>Ціль: '+g.target+' кг</p>'+(weights.length>1?'<p>Зміна: '+fmt(last[1].weight-weights[0][1].weight)+' кг</p>'+graph(weights):'')+'<form id="weight">'+field('Вага за обрану дату, кг','weight',d.weight??'')+'<button class="primary">Зберегти вагу</button></form></section><section><h3>Історія</h3>'+weights.reverse().map(([k,v])=>'<div class="item row"><span>'+esc(k)+'</span><b>'+v.weight+' кг</b></div>').join('')+'</section>'}
 
- else if(cabinetPage163==='goals'){h='<h2>Щоденні цілі</h2><section><form id="goals">'+field('Калорії, ккал','k',g.k)+field('Білки, г','p',g.p)+field('Жири, г','f',g.f)+field('Вуглеводи, г','c',g.c)+field('Вода, мл','w',g.w)+field('Цільова вага, кг','target',g.target)+'<button class="primary">Зберегти</button></form></section>'}
+ else if(cabinetPage163==='goals'){g=goalsOn1615(today());h='<h2>Щоденні цілі</h2><section><form id="goals">'+field('Калорії, ккал','k',g.k)+field('Білки, г','p',g.p)+field('Жири, г','f',g.f)+field('Вуглеводи, г','c',g.c)+field('Вода, мл','w',g.w)+field('Цільова вага, кг','target',g.target)+'<button class="primary">Зберегти</button></form>'+(recordOn1615(today())?.source==='profile'?'<p class="muted">'+NOTE1615+'</p>':'')+'</section>'}
+ else if(cabinetPage163==='profile'){h=profilePage1615()}
  else if(cabinetPage163==='data'){h='<h2>Мої дані</h2><section><h3>Резервна копія</h3><p class="muted">Записи зберігаються на цьому пристрої. Зроби резервну копію перед очищенням даних браузера.</p><button class="wide" onclick="backup()">Експортувати дані</button><label style="margin-top:12px">Імпортувати резервну копію<input id="import" type="file" accept=".json,application/json"></label></section><section><details class="danger163"><summary>Повне скидання</summary><p class="muted">Видаляє всю історію, власні продукти, добавки та повертає початкові цілі. Вбудована база залишається.</p><button class="wide reset" onclick="resetAll()">Скинути всі дані</button></details></section>'}
 
- else h=cabinHome163(g);
+ else h=cabinHome163(goalsOn1615(today()));
  if(cabinetPage163==='progress'){progressTop164.hidden=false;progressTop164.innerHTML=back163+'<h2>Прогрес</h2>'}else if(cabinetPage163!=='home')h=back163+h;
 }
 if(tab===4)h=appearance163();
@@ -481,7 +749,7 @@ function previewFood(){
   const result=per&&amount<=0?'Вкажи кількість у '+u:'Порція'+(amount>0?' '+amount+' '+u:'')+' · '+macros16(Calc1614.fromForm(per?'100':'portion',amount,base));
   preview.innerHTML='<span>'+heading+'</span><strong>'+result+'</strong>';
 }
-async function resetAll(){if(!confirm('Видалити всі записи, власні продукти, добавки та налаштування? Події, раніше імпортовані до Календаря iPhone, потрібно видалити окремо.'))return;if(prompt('Для остаточного видалення введи СКИНУТИ')!=='СКИНУТИ')return;try{if(pushEnabled()||pushCredential()){if(!await disablePush(true)){alert('Не вдалося видалити серверні нагадування. Підключи інтернет і повтори скидання.');return}}localStorage.removeItem(key);localStorage.removeItem('protocol-ui-theme');localStorage.removeItem('protocol-ui-speech');applyTheme163('dark');state=defaults();openedMeal167=null;editingSupp=null;ingredients=[];dishName='';dishYield='';dishPortion='';dishMeal='Сніданок';foodView='single';date=today();tab=0;render()}catch{alert('Не вдалося скинути дані.')}}
+async function resetAll(){if(!confirm('Видалити всі записи, власні продукти, добавки та налаштування? Події, раніше імпортовані до Календаря iPhone, потрібно видалити окремо.'))return;if(prompt('Для остаточного видалення введи СКИНУТИ')!=='СКИНУТИ')return;try{if(pushEnabled()||pushCredential()){if(!await disablePush(true)){alert('Не вдалося видалити серверні нагадування. Підключи інтернет і повтори скидання.');return}}localStorage.removeItem(key);localStorage.removeItem('protocol-ui-theme');localStorage.removeItem('protocol-ui-speech');applyTheme163('dark');state=defaults();onboarding1615=true;openedMeal167=null;editingSupp=null;ingredients=[];dishName='';dishYield='';dishPortion='';dishMeal='Сніданок';foodView='single';date=today();tab=0;render()}catch{alert('Не вдалося скинути дані.')}}
 function due(x){return x.notify!==false&&scheduled(x,date)&&date===today()&&!day().done.includes(x.id)&&x.time<=new Date().toTimeString().slice(0,5)}
 function reminderTick(){if(date!==today()||document.hidden)return;document.querySelectorAll('[data-due]').forEach(el=>{let x=state.supp.find(s=>s.id===el.dataset.due);el.textContent=x&&due(x)?'Час приймання настав':''})}
 function bind(){if($('scan15')){bindPlate15();return}if(tab===6){for(let [id,m] of [['barcodeBlock19','barcode'],['photoBlock19','photo'],['savedBlock19','saved']])if($(id))$(id).hidden=calcMode19!==m&&calcMode19!=='ingredient';}if($('barcode')){ $('barcodeLookup').onclick=lookupBarcode;$('barcodeCamera').onclick=startBarcode;$('barcodeStop').onclick=stopBarcode;$('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookupBarcode()}} }if($('labelPhoto'))$('labelPhoto').onchange=scanLabel;if($('dishForm'))bindDish();if($('food')){if(calcMode19==='manual'||calcMode19==='photo')$('mode').value='100';$('food').addEventListener('input',previewFood);previewFood();if(recipeIngredient18!==null)$('food').querySelector('button.primary').textContent='Додати інгредієнт до страви';$('food').onsubmit=e=>{e.preventDefault();if(e.target.dataset.aiPending==='1')return;if(e.target.dataset.aiReview==='1'&&!confirm('Ти перевірив усі значення КБЖВ за етикеткою та фактичну кількість?'))return;let f=new FormData(e.target),x={name:f.get('name').trim(),meal:f.get('meal')};if(!x.name)return;let mode=e.target.dataset.scanUnit?'100':f.get('mode'), grams=n(f.get('grams'));if(mode==='100'&&grams<=0){alert('Вкажи кількість більше нуля.');return}x.unit=f.get('unit');let base={...x,mode,grams};for(let k of nutrientKeys)base[k]=n(f.get(k));
@@ -498,7 +766,7 @@ if(edit){
   act(()=>{day().food[edit.i]=item;openedMeal167={date,meal:item.meal};if(f.get('remember'))state.foods.push(base);tab=1});return
 }
 if(recipeIngredient18!==null){if(mode!=='100'||grams<=0){alert('Вкажи КБЖВ на 100 г або 100 мл та кількість інгредієнта.');return}ingredients.push({name:x.name,unit:x.unit,grams,k:base.k,p:base.p,f:base.f,c:base.c});if(f.get('remember')){state.foods.push(base);save()}recipeIngredient18=null;calcMode19='dish';foodView='dish';render();return}act(()=>{day().food.push(x);if(f.get('remember'))state.foods.push(base)})};if($('preset'))$('preset').onchange=e=>{if(e.target.value==='')return;let x=catalog()[Number(e.target.value)], form=$('food');fill13(form,x,foodBase13(x))}}
-if($('supp')){let f=$('supp');const vis=()=>$('weekDays').hidden=f.elements.repeat.value!=='weekly';f.elements.repeat.onchange=vis;vis();f.onsubmit=e=>{e.preventDefault();let data=new FormData(f),name=data.get('name').trim(),repeat=data.get('repeat'),weekdays=data.getAll('weekday').map(Number);if(!name)return;if(repeat==='weekly'&&!weekdays.length){alert('Обери хоча б один день.');return}let x={id:editingSupp||Date.now().toString(36)+Math.random().toString(36).slice(2),name,dose:data.get('dose'),time:data.get('time'),repeat,weekdays,notify:data.has('notify')};act(()=>{let i=state.supp.findIndex(a=>a.id===editingSupp);if(i>=0)state.supp[i]=x;else state.supp.push(x);editingSupp=null})}};if($('weight'))$('weight').onsubmit=e=>{e.preventDefault();let v=n(new FormData(e.target).get('weight'));if(v>0)act(()=>day().weight=v)};if($('goals'))$('goals').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);act(()=>{for(let k of Object.keys(state.goals))state.goals[k]=n(f.get(k))})};if($('import'))$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(schemaOf1613(x)>SCHEMA1613){alert('Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено.');return}x=migrate1613(x);if(!x)throw Error();let validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);if(!x.goals||!x.days||!Array.isArray(x.supp)||!Array.isArray(x.foods)||!x.foods.every(validFood)||!Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)||!Object.values(x.days).every(d=>Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))||!x.supp.every(s=>typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string'))throw Error();if(confirm('Замінити всі поточні дані резервною копією?'))act(()=>state=x)}catch{alert('Некоректний файл резервної копії.')}}}
+if($('supp')){let f=$('supp');const vis=()=>$('weekDays').hidden=f.elements.repeat.value!=='weekly';f.elements.repeat.onchange=vis;vis();f.onsubmit=e=>{e.preventDefault();let data=new FormData(f),name=data.get('name').trim(),repeat=data.get('repeat'),weekdays=data.getAll('weekday').map(Number);if(!name)return;if(repeat==='weekly'&&!weekdays.length){alert('Обери хоча б один день.');return}let x={id:editingSupp||Date.now().toString(36)+Math.random().toString(36).slice(2),name,dose:data.get('dose'),time:data.get('time'),repeat,weekdays,notify:data.has('notify')};act(()=>{let i=state.supp.findIndex(a=>a.id===editingSupp);if(i>=0)state.supp[i]=x;else state.supp.push(x);editingSupp=null})}};if($('weight'))$('weight').onsubmit=e=>{e.preventDefault();let v=n(new FormData(e.target).get('weight'));if(v>0){act(()=>day().weight=v);weightProfile1615(v)}};if($('goals'))$('goals').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),gl={};for(let k of Norms1615.GOAL_KEYS)gl[k]=n(f.get(k));const diff=Norms1615.mismatch(gl);if(diff&&!confirm('Калорії не збігаються з БЖВ: білки, жири й вуглеводи дають '+fmt(Norms1615.kcalOf(gl))+' ккал, а вказано '+fmt(gl.k)+' ккал. Зберегти все одно?'))return;act(()=>setGoals1615(gl,'manual'))};if($('profile1615'))bindProfile1615();if($('import'))$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(schemaOf1613(x)>SCHEMA1613){alert('Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено.');return}x=migrate1613(x);if(!x)throw Error();let validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);if(!x.goals||!x.days||!Array.isArray(x.supp)||!Array.isArray(x.foods)||!x.foods.every(validFood)||!Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)||!Object.values(x.days).every(d=>Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))||!x.supp.every(s=>typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string'))throw Error();if(confirm('Замінити всі поточні дані резервною копією?')){onboarding1615=false;act(()=>state=x)}}catch{alert('Некоректний файл резервної копії.')}}}
 
 function parseLabel(raw){
  const out={}, conflicts=new Set();
@@ -1091,7 +1359,7 @@ function cloudApply1612(srv){
   if(!cloudValid1612(x)){cloudShow1612('Помилка синхронізації');return false}
   if(!cloudBackup1612()){cloudShow1612('Помилка синхронізації');alert('Не вдалося зберегти резервну копію на пристрої. Дані з хмари не застосовано.');return false}
   try{localStorage.setItem(key,JSON.stringify(x))}catch{cloudShow1612('Помилка синхронізації');return false}
-  state=x;cloudPatch1612({base:srv.version,dirty:false});render();cloudShow1612('Збережено в хмарі');return true;
+  state=x;onboarding1615=false;cloudPatch1612({base:srv.version,dirty:false});render();cloudShow1612('Збережено в хмарі');return true;
 }
 async function cloudUpload1612(expected){
   const raw=cloudLocalRaw1612()||JSON.stringify(state),seq=cloudSeq1612;
