@@ -24,3 +24,12 @@ const rawNorms = vm.runInContext(SOURCE + "\n" + NORMS_SOURCE + "\nNorms1615", v
 export const Norms = Object.fromEntries(Object.entries(rawNorms).map(([k, v]) => [k, typeof v === "function" ? (...a) => {
   const r = v(...a); return typeof r === "object" && r !== null ? copy(r) : r;
 } : copy(v)]));
+
+// The balance module (1.16.17), in its own empty context.
+const bl = html.match(/\/\/ ==== BALANCE MODULE 1617: START ====\n([\s\S]*?)\/\/ ==== BALANCE MODULE 1617: END ====/);
+if (!bl) throw new Error("BALANCE MODULE block not found in index.html");
+export const BALANCE_SOURCE = bl[1];
+const rawBalance = vm.runInContext(BALANCE_SOURCE + "\nBalance1617", vm.createContext(Object.create(null)));
+export const Balance = Object.fromEntries(Object.entries(rawBalance).map(([k, v]) => [k, typeof v === "function" ? (...a) => {
+  const r = v(...a); return typeof r === "object" && r !== null ? copy(r) : r;
+} : copy(v)]));
