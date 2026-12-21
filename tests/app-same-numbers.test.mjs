@@ -27,6 +27,7 @@ before(async () => {
     push: async (method, path) => path.startsWith("/analyze-dish") ? { json: { dish: AI_DISH } } : path === "/" ? { json: { version: "2.3.3" } } : { status: 404 }
   });
   page = app.page;
+  await page.click("text=Пропустити, налаштую пізніше"); // clean install: onboarding (1.16.15)
 });
 after(async () => { assert.deepEqual(app.errors, []); await browser.close(); });
 

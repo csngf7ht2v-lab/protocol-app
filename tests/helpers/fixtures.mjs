@@ -44,3 +44,12 @@ export const V2 = (() => {
   Object.assign(d2[0], { per100: per100From(d2[0]), per100Auto: true });               // Яйце, 100 g
   return x;
 })();
+// What 2 → 3 must give (1.16.15): no profile yet, and the goals history with one record — the current
+// goals from the earliest date in the data, so past days keep their goals.
+export const V3 = (() => {
+  const x = structuredClone(V2);
+  x.schemaVersion = 3;
+  x.profile = null;
+  x.goalHistory = [{ from: "2026-12-01", ...x.goals, source: "manual" }];
+  return x;
+})();
