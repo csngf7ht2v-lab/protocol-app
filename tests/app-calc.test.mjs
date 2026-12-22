@@ -22,7 +22,7 @@ test("округление при показе в приложении: 1,05 →
 test(`${KNOWN}: сырой и готовый продукт не различаются (в базе только сухой рис)`, async () => {
   const r = await run(() => { const rice = builtin.find(x => x.name.startsWith("Рис")); return { name: rice.name, keys: Object.keys(rice).sort(), portion: Calc1614.scale(rice, 150) }; });
   assert.equal(r.name, "Рис білий, сухий (орієнтовно)");
-  assert.deepEqual(r.keys, ["c", "f", "grams", "k", "mode", "name", "p"], "нет поля «сырой/готовый»");
+  assert.deepEqual(r.keys, ["c", "f", "grams", "k", "mode", "name", "p", "source"], "нет поля «сырой/готовый» (source — источник данных, 1.16.18)");
   assert.deepEqual(r.portion, { k: 547.5, p: 10.65, f: 1.05, c: 120 }, "150 г готового риса посчитаются как 150 г сухого");
 });
 
@@ -66,7 +66,8 @@ const PARTS = [
 
 test("merge168: объединяет записи одного приёма пищи, итог = сумма частей, вес — если единицы одинаковые", async () => {
   const [g] = await run(p => merge168(p, [0, 1], " Страва "), PARTS);
-  assert.deepEqual({ ...g, parts168: g.parts168.length }, { name: "Страва", meal: "Обід", mode: "portion", parts168: 2, estimated: false, k: 150.05, p: 6.11, f: 7.22, c: 8.33, unit: "g", grams: 53 });
+  assert.deepEqual({ ...g, parts168: g.parts168.length }, { name: "Страва", meal: "Обід", mode: "portion", parts168: 2, estimated: false, k: 150.05, p: 6.11, f: 7.22, c: 8.33, unit: "g", grams: 53,
+    source: { type: "unknown", confirmed: false, edited: false, ref: "parts" } });
   assert.equal(await run(() => merge168([{ name: "A", meal: "Обід", k: 1, p: 1, f: 1, c: 1 }, { name: "B", meal: "Вечеря", k: 1, p: 1, f: 1, c: 1 }], [0, 1], "X")), null, "разные приёмы пищи");
   assert.equal(await run(p => merge168(p, [0], "X"), PARTS), null, "меньше двух записей");
   assert.equal(await run(p => merge168(p, [0, 1], "   "), PARTS), null, "пустое название");

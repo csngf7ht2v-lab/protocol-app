@@ -40,7 +40,7 @@ progress{appearance:none;-webkit-appearance:none;border:0;border-radius:10px;bac
 .hint1617 p{margin:6px 0}
 .hint1617{margin-bottom:10px}
 .cap1617{display:block;margin-top:4px}
-</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.17</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
+</style></head><body><main><header><h1>PROTOCOL<span style="font-size:12px"> / 1.16.18</span></h1><button id="menuToggle" aria-label="Відкрити меню" aria-expanded="false" aria-controls="nav" onclick="menu17(true)">☰</button></header><div id="progressTop164" hidden></div><div class="row" id="dayBar163"><button id="prev" aria-label="Попередній день">‹</button><div class="dateSlot165"><span id="dateText166" aria-hidden="true"></span><input type="date" id="date" aria-label="Обрана дата"></div><button id="next" aria-label="Наступний день">›</button></div><div id="view"></div></main><div id="menuShade" hidden onclick="menu17(false)"></div><aside id="drawer" hidden><div class="row"><h2>Меню</h2><button aria-label="Закрити меню" onclick="menu17(false)">×</button></div><nav id="nav" aria-label="Розділи"></nav></aside><script>
 const $=id=>document.getElementById(id), key='protocol-v1', localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>localDate(new Date());
 // ==== CALC MODULE 1614: START ====
 // The one place where calories, protein, fat and carbs are calculated (1.16.14).
@@ -304,6 +304,97 @@ const Balance1617=(()=>{
   return Object.freeze({T,judge,day});
 })();
 // ==== BALANCE MODULE 1617: END ====
+// ==== SOURCE MODULE 1618: START ====
+// Where the numbers of a food entry come from (1.16.18). Pure functions: no page, no storage.
+// entry.source = {type, confirmed, edited, ref?, links?, was?}
+//   type: one of TYPES; confirmed: the user confirmed the values (label); edited: the user changed the numbers;
+//   ref: detail of the type ('builtin' and 'off' for base, 'web' and 'menu' for chain, 'parts' for a dish of parts);
+//   links: pages found by the menu search; was: the source before the first manual change.
+// Old fields of AI dishes (nutritionSource, estimated, menuLinks) stay on the entry as they were.
+const Source1618=(()=>{
+  // Reliability, most reliable first. A dish of parts takes the least reliable type of its parts.
+  // Owner's decision: chain is second, unknown is last.
+  const TYPES=Object.freeze(['label','chain','base','manual','ai','unknown']);
+  const REFS=Object.freeze(['builtin','off','web','menu','parts']);
+  const rank=t=>TYPES.includes(t)?TYPES.indexOf(t):TYPES.length-1;
+  const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+  function make(type,extra){
+    const s={type:TYPES.includes(type)?type:'unknown',confirmed:false,edited:false};
+    if(extra)for(const k of ['confirmed','edited','ref','links','was'])if(extra[k]!==undefined)s[k]=extra[k];
+    return JSON.parse(JSON.stringify(s));
+  }
+  function valid(s,depth=0){
+    if(!obj(s)||depth>3||!TYPES.includes(s.type)||typeof s.confirmed!=='boolean'||typeof s.edited!=='boolean')return false;
+    if('ref' in s&&!REFS.includes(s.ref))return false;
+    if('links' in s&&!(Array.isArray(s.links)&&s.links.length<=10&&s.links.every(v=>typeof v==='string'&&v.length<=2000)))return false;
+    if('was' in s&&!valid(s.was,depth+1))return false;
+    return Object.keys(s).every(k=>['type','confirmed','edited','ref','links','was'].includes(k));
+  }
+  // An entry, its parts and its ingredients: every source that is present is valid (a missing one is allowed).
+  function validEntry(e,depth=0){
+    if(!obj(e)||depth>3)return false;
+    if('source' in e&&!valid(e.source))return false;
+    for(const key of ['parts168','ingredients'])if(Array.isArray(e[key])&&!e[key].every(x=>!obj(x)||validEntry(x,depth+1)))return false;
+    return true;
+  }
+  // The least reliable source of the parts; confirmed only when every part is confirmed.
+  function worst(list){
+    const all=(list||[]).map(s=>valid(s)?s:make('unknown'));
+    if(!all.length)return make('unknown',{ref:'parts'});
+    const type=all.map(s=>s.type).reduce((a,b)=>rank(b)>rank(a)?b:a);
+    return make(type,{ref:'parts',confirmed:all.every(s=>s.confirmed)});
+  }
+  // Source after the user changed the numbers: type manual, the earlier source kept in was.
+  // After several changes was keeps the source from before the first change.
+  function edit(prev){
+    const p=valid(prev)?prev:make('unknown');
+    const was=p.type==='manual'&&p.edited&&p.was?p.was:(({was,...rest})=>rest)(p);
+    return make('manual',{edited:true,was});
+  }
+  // Source of an entry written before 1.16.18, from what the entry already says; nothing is guessed.
+  function legacy(e){
+    if(!obj(e))return make('unknown');
+    if(valid(e.source))return e.source;
+    const parts=Array.isArray(e.parts168)&&e.parts168.length>1?e.parts168:null;
+    if(parts)return worst(parts.map(legacy));
+    const links=Array.isArray(e.menuLinks)?e.menuLinks.filter(v=>typeof v==='string').slice(0,10):[];
+    switch(e.nutritionSource){
+      case 'ai':return make('ai');
+      case 'web':return make('chain',{ref:'web',links});
+      case 'menu':return make('chain',{ref:'menu'});
+      // AI dish whose values were changed on the review screen; what it was before is not stored.
+      case 'manual':return make('manual',{edited:true,was:make('unknown')});
+    }
+    if(e.estimated===true)return make('ai');
+    return make('unknown');
+  }
+  const of=e=>obj(e)&&valid(e.source)?e.source:legacy(e);
+  // Calories of the entries whose values are an AI estimate; a dish of parts is counted part by part.
+  function aiKcal(food){
+    let k=0,count=0;
+    for(const e of food||[]){
+      const parts=Array.isArray(e?.parts168)&&e.parts168.length>1?e.parts168:[e];
+      for(const x of parts)if(of(x).type==='ai'){k+=Number(x?.k)||0;count++}
+    }
+    return {k,count};
+  }
+  const NAMES=Object.freeze({label:'етикетка',chain:'офіційні дані мережі',base:'база продуктів',manual:'введено вручну',ai:'оцінка ШІ',unknown:'невідомо'});
+  function text(s){
+    s=valid(s)?s:make('unknown');
+    let t=NAMES[s.type];
+    if(s.type==='label'&&s.confirmed)t+=' · ✓ підтверджено';
+    if(s.type==='base'&&s.ref==='off')t='база Open Food Facts';
+    if(s.type==='base'&&s.ref==='builtin')t='вбудована база продуктів';
+    if(s.type==='chain'&&s.ref==='web')t+=' (знайдено в інтернеті, перевір джерело)';
+    if(s.type==='chain'&&s.ref==='menu')t+=' (таблиця мережі)';
+    if(s.type==='manual'&&s.edited)t='змінено вручну'+(s.was?' · було: '+text(s.was):'');
+    if(s.type==='unknown')t+=' (дані внесено до версії 1.16.18)';
+    if(s.ref==='parts')t+=' · за найменш надійним складником';
+    return t;
+  }
+  return Object.freeze({TYPES,REFS,NAMES,rank,make,valid,validEntry,worst,edit,legacy,of,aiKcal,text});
+})();
+// ==== SOURCE MODULE 1618: END ====
 const defaults=()=>({schemaVersion:SCHEMA1613,goals:{k:2300,p:210,f:70,c:208,w:2500,target:89},days:{},supp:[],foods:[],profile:null,goalHistory:[{from:FIRST_GOALS1615,k:2300,p:210,f:70,c:208,w:2500,target:89,source:'manual'}]});
 // Start date of the first goals record when the data has no days (any earlier date works the same).
 const FIRST_GOALS1615='2000-01-01';
@@ -354,6 +445,23 @@ const MIGRATIONS1613=[
       const g=x.goals&&typeof x.goals==='object'?x.goals:{};
       x.goalHistory=[{from:first,k:g.k,p:g.p,f:g.f,c:g.c,w:g.w,target:g.target,source:'manual'}];
     }
+    return x;
+  },
+  // 3 → 4 (1.16.18): source of the numbers for every food entry, its parts and ingredients (Source1618.legacy).
+  // Only adds the missing field `source`; numbers, other fields and totals are not changed.
+  // Ingredients of an AI dish get the dish's source; other ingredients get «невідомо».
+  function v3to4(x){
+    const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    const add=e=>{
+      if(!obj(e))return;
+      if(Array.isArray(e.parts168))e.parts168.forEach(add);
+      if(!has(e,'source'))e.source=Source1618.legacy(e);
+      if(Array.isArray(e.ingredients))for(const i of e.ingredients)if(obj(i)&&!has(i,'source'))
+        i.source=e.nutritionSource&&Source1618.valid(e.source)?Source1618.make(e.source.type,{...e.source,links:undefined}):Source1618.make('unknown');
+    };
+    if(obj(x.days))for(const d of Object.values(x.days))if(obj(d)&&Array.isArray(d.food))d.food.forEach(add);
+    if(Array.isArray(x.favorites))x.favorites.forEach(add);
+    if(Array.isArray(x.foods))x.foods.forEach(add);
     return x;
   }
 ];
@@ -659,7 +767,7 @@ function merge168(food,indices,title){
   if(!list.every(x=>meal(x)===meal(list[0])))return null;
   const parts=list.flatMap(x=>parts168(x)||[x]);
   const totals=sum16(parts);
-  const group={name,meal:meal(list[0]),mode:'portion',parts168:parts,estimated:parts.some(x=>x.estimated)};
+  const group={name,meal:meal(list[0]),mode:'portion',parts168:parts,estimated:parts.some(x=>x.estimated),source:Source1618.worst(parts.map(Source1618.of))};
   for(const key of ['k','p','f','c'])group[key]=totals[key];
   if(!totals.unknown&&(!totals.grams||!totals.ml)){
     group.unit=totals.ml?'ml':'g';
@@ -685,6 +793,7 @@ function groupRow168(x,i){
   return '<div class="entry167"><b>'+esc(x.name)+'</b><small>'+qty(x)+macros16(sum16([x]))+'</small>'+
     '<details class="parts168"><summary>Склад страви · '+parts.length+'</summary>'+
     parts.map(p=>'<div>'+esc(p.name)+'<small>'+qty(p)+macros16(p)+'</small></div>').join('')+
+    '<p class="muted source1618">Джерело: '+esc(Source1618.text(Source1618.of(x)))+'</p>'+
     '<button onclick="split168('+i+')">Роз’єднати на продукти</button></details>'+
     '<div class="tools167"><button onclick="rename168('+i+')">Перейменувати</button>'+
     '<button onclick="favorite16('+i+')" aria-label="До обраного">☆</button>'+
@@ -742,7 +851,9 @@ function diary167(food){
   }).join('');
   return '<div class="diary167"><h3>Щоденник</h3>'+cards+'</div>';
 }
-function summary16(){let items=day().food,t=sum16(items);return '<section><button class="primary wide" onclick="summaryOpen=!summaryOpen;render()">Підсумок дня '+(summaryOpen?'▴':'▾')+'</button>'+(summaryOpen?'<h3>'+esc(date)+'</h3><div class="big">'+fmt(t.k)+' ккал</div><p>'+macros16(t)+'</p>'+compact1617(balance1617(date),false)+'<p>Кількість: '+weight16(t)+' · Записів: '+items.length+'</p>'+[...new Set([...meals16,...items.map(x=>x.meal||'Інше')])].map(m=>{let list=items.filter(x=>(x.meal||'Інше')===m),a=sum16(list);return '<div class="item"><b>'+esc(m)+'</b><p>'+macros16(a)+' · '+weight16(a)+'</p>'+list.map(x=>'<div class="muted">'+esc(x.name)+' · '+qty(x)+macros16(x)+'</div>').join('')+'</div>'}).join(''):'')+'</section>'}
+// «Підсумок дня»: calories of the day that come from AI estimates, only when there are such entries (1.16.18).
+function ai1618(items){const a=Source1618.aiKcal(items);return a.count?'<p class="muted ai1618">з них за оцінкою ШІ: '+fmt(a.k)+' ккал</p>':''}
+function summary16(){let items=day().food,t=sum16(items);return '<section><button class="primary wide" onclick="summaryOpen=!summaryOpen;render()">Підсумок дня '+(summaryOpen?'▴':'▾')+'</button>'+(summaryOpen?'<h3>'+esc(date)+'</h3><div class="big">'+fmt(t.k)+' ккал</div>'+ai1618(items)+'<p>'+macros16(t)+'</p>'+compact1617(balance1617(date),false)+'<p>Кількість: '+weight16(t)+' · Записів: '+items.length+'</p>'+[...new Set([...meals16,...items.map(x=>x.meal||'Інше')])].map(m=>{let list=items.filter(x=>(x.meal||'Інше')===m),a=sum16(list);return '<div class="item"><b>'+esc(m)+'</b><p>'+macros16(a)+' · '+weight16(a)+'</p>'+list.map(x=>'<div class="muted">'+esc(x.name)+' · '+qty(x)+macros16(x)+'</div>').join('')+'</div>'}).join(''):'')+'</section>'}
 function copyPanel16(){let dates=Object.keys(state.days).filter(k=>k<date&&state.days[k].food?.length).sort().reverse();if(!dates.includes(copyDate))copyDate=dates[0]||'';return '<section><h3>Повторити прийом їжі</h3>'+(dates.length?'<label>Дата<select onchange="copyDate=this.value;render()">'+dates.map(k=>'<option '+(k===copyDate?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label><label>Прийом їжі<select onchange="copyMeal=this.value;render()">'+meals16.map(m=>'<option '+(m===copyMeal?'selected':'')+'>'+m+'</option>').join('')+'</select></label><p class="muted">'+state.days[copyDate].food.filter(x=>x.meal===copyMeal).length+' записів</p><button class="wide" onclick="copyFood16()">Копіювати до обраного дня</button>':'<small>Немає попередніх записів.</small>')+'</section>'}
 function copyFood16(){let items=state.days[copyDate]?.food?.filter(x=>x.meal===copyMeal)||[];if(!items.length)return alert('Немає записів.');if(confirm('Додати '+items.length+' записів до '+date+'?'))act(()=>day().food.push(...JSON.parse(JSON.stringify(items))))}
 const nutrientKeys=['k','p','f','c'];
@@ -768,7 +879,26 @@ function fill13(form,x,base){
   a.name.value=x.name;a.mode.value=base.mode;a.unit.value=unitOf(x);
   a.grams.value=x.grams||(base.mode==='100'?100:'');
   for(const k of nutrientKeys)a[k].value=base[k];
-  a.mode.disabled=false;delete form.dataset.aiReview;delete form.dataset.scanUnit;previewFood()
+  a.mode.disabled=false;delete form.dataset.aiReview;delete form.dataset.scanUnit;
+  prefill1618(form,Source1618.of(x));previewFood()
+}
+// ---- Source of the numbers in the food form (1.16.18).
+// prefill1618 remembers who filled the numbers (entry, saved product, base, barcode, label) and the values at
+// that moment. If the user then changes calories, protein, fat, carbs or the basis, the entry becomes «вручну»
+// with the earlier source in was. Label values may be corrected while checking them: they stay «етикетка».
+function snap1618(form){const a=form.elements;return [a.mode.value,...nutrientKeys.map(k=>a[k].value===''?'':String(n(a[k].value)))].join('|')}
+function prefill1618(form,source){form.prefill1618=source?{source:Source1618.make(source.type,source),snap:snap1618(form)}:null}
+function formSource1618(form,confirmed){
+  const p=form.prefill1618;
+  if(form.dataset.aiReview==='1')return Source1618.make('label',{confirmed:!!confirmed});
+  if(!p)return Source1618.make('manual');
+  return snap1618(form)===p.snap?p.source:Source1618.edit(p.source);
+}
+function showSource1618(form){
+  const el=$('source1618');if(!el)return;
+  const shown=!!form.prefill1618||form.dataset.aiReview==='1'||!!form.editTarget;
+  el.hidden=!shown;
+  el.textContent=shown?'Джерело: '+(form.dataset.aiReview==='1'?'етикетка · перевір значення':Source1618.text(formSource1618(form))):'';
 }
 function loadDiary13(i,editing){
   const x=editing?day().food[i]:recent13()[i];if(!x)return;
@@ -822,7 +952,7 @@ function render(){stopBarcode();const progressTop164=$('progressTop164');if(prog
 if(tab===0&&onboarding1615)h=onboarding1615View();else if(tab===0){h='<h2>Твій день</h2><section><small>СПОЖИТО КАЛОРІЙ</small><div class="big">'+fmt(t.k)+'</div><div class="muted">Ціль: '+g.k+' ккал · '+(g.k>=t.k?'Залишилось '+fmt(g.k-t.k):'Перевищення '+fmt(t.k-g.k))+'</div><progress max="'+Math.max(1,g.k)+'" value="'+t.k+'"></progress>'+homeBars1617(t,g,balance1617(date))+'</section><section><h3>Водний баланс</h3>'+bar('Вода',d.water,g.w,'мл')+'<div class="row"><button onclick="water(-250)">−250</button><button class="primary" onclick="water(250)">+250 мл</button><button onclick="water(500)">+500 мл</button></div></section><section><h3>Добавки</h3>'+suppList()+'<button class="wide" onclick="setTab(2)">Керувати добавками</button></section>'}
 if(tab===1){h='<h2>Харчування</h2><section>'+bar('Калорії',t.k,g.k,'ккал')+'<p>'+macros16(t)+'</p>'+compact1617(balance1617(date),true)+'<button class="primary wide" onclick="setTab(6)">+ Додати їжу</button></section>'+summary16()+diary167(d.food)+copyPanel16()}
 
-if(tab===6&&calcMode19==='plate')h=photoPanel15();else if(tab===6){h='<h2>Калькулятор КБЖВ</h2>'+(calcMode19==='menu'?calcMenu19()+recentPanel13():'<button class="wide" onclick="chooseCalc19(&quot;menu&quot;)">‹ Способи додавання</button>')+(foodView==='dish'&&calcMode19!=='menu'?recipeList18():'')+'<section id="singlePanel" '+(foodView==='dish'||calcMode19==='menu'?'hidden':'')+'><h3>Додати продукт або страву</h3><div class="barcode" id="barcodeBlock19"><h3>Штрихкод</h3><label>Номер штрихкоду<input id="barcode" type="text" inputmode="numeric" maxlength="14" placeholder="482…"></label><button type="button" class="primary wide" id="barcodeLookup">Знайти продукт</button><button type="button" class="wide" id="barcodeCamera">Сканувати камерою</button><button type="button" class="wide" id="barcodeStop" hidden>Закрити камеру</button><video id="barcodeVideo" playsinline muted hidden></video><p class="muted" id="barcodeStatus" role="status">Дані: Open Food Facts. Потрібен інтернет. Перевір значення за етикеткою.</p></div><div class="calcBlock" id="photoBlock19"><label>Фото таблиці харчової цінності<input id="labelPhoto" type="file" accept="image/*"></label><p class="muted">Фото надсилається до OpenAI через захищений сервер для платного AI-розпізнавання. Знімай таблицю крупним планом без відблисків.</p><p id="ocrStatus" class="muted" role="status">Зроби фото або обери з галереї.</p><img id="labelPreview" hidden alt="Фото етикетки" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px"><details id="ocrDetails" hidden><summary>Дані з етикетки</summary><pre id="ocrText" style="white-space:pre-wrap"></pre></details></div><form id="food"><label>Назва<input name="name" required maxlength="100"></label><label>Прийом їжі<select name="meal"><option>Сніданок</option><option>Обід</option><option>Вечеря</option><option>Перекус</option></select></label>'+ (catalog().length?'<label id="savedBlock19">Збережені продукти<select id="preset"><option value="">Обрати продукт</option>'+catalog().map((x,i)=>'<option value="'+i+'">'+esc(x.name)+'</option>').join('')+'</select></label>':'')+'<div style="display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px"><label>Розрахунок<select name="mode" id="mode"><option value="portion">На всю порцію</option><option value="100">На 100 г</option></select></label>'+unitSelect('unit')+'</div><div id="gramsBox"><label><span id="qtyTitle"></span><input name="grams" type="number" inputmode="decimal" min="0" step="any"></label></div><small id="editHint13" hidden>У старому записі збережено КБЖВ усієї порції. Якщо це цифри з етикетки на 100 г або 100 мл, вибери відповідний розрахунок. Числа в полях залишаться ті самі.</small><b id="basis13"></b><div class="grid">'+field('Калорії, ккал','k')+field('Білки, г','p')+field('Жири, г','f')+field('Вуглеводи, г','c')+'</div><div id="preview" class="muted" aria-live="polite"></div><label class="row"><span>Зберегти продукт у базі</span><input class="check" type="checkbox" name="remember"></label><button class="primary">Додати</button><button id="cancel13" type="button" hidden onclick="setTab(1)">Скасувати</button></form></section>'+(foodView==='dish'&&calcMode19!=='menu'?dishPanel():'')}
+if(tab===6&&calcMode19==='plate')h=photoPanel15();else if(tab===6){h='<h2>Калькулятор КБЖВ</h2>'+(calcMode19==='menu'?calcMenu19()+recentPanel13():'<button class="wide" onclick="chooseCalc19(&quot;menu&quot;)">‹ Способи додавання</button>')+(foodView==='dish'&&calcMode19!=='menu'?recipeList18():'')+'<section id="singlePanel" '+(foodView==='dish'||calcMode19==='menu'?'hidden':'')+'><h3>Додати продукт або страву</h3><div class="barcode" id="barcodeBlock19"><h3>Штрихкод</h3><label>Номер штрихкоду<input id="barcode" type="text" inputmode="numeric" maxlength="14" placeholder="482…"></label><button type="button" class="primary wide" id="barcodeLookup">Знайти продукт</button><button type="button" class="wide" id="barcodeCamera">Сканувати камерою</button><button type="button" class="wide" id="barcodeStop" hidden>Закрити камеру</button><video id="barcodeVideo" playsinline muted hidden></video><p class="muted" id="barcodeStatus" role="status">Дані: Open Food Facts. Потрібен інтернет. Перевір значення за етикеткою.</p></div><div class="calcBlock" id="photoBlock19"><label>Фото таблиці харчової цінності<input id="labelPhoto" type="file" accept="image/*"></label><p class="muted">Фото надсилається до OpenAI через захищений сервер для платного AI-розпізнавання. Знімай таблицю крупним планом без відблисків.</p><p id="ocrStatus" class="muted" role="status">Зроби фото або обери з галереї.</p><img id="labelPreview" hidden alt="Фото етикетки" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px"><details id="ocrDetails" hidden><summary>Дані з етикетки</summary><pre id="ocrText" style="white-space:pre-wrap"></pre></details></div><form id="food"><label>Назва<input name="name" required maxlength="100"></label><label>Прийом їжі<select name="meal"><option>Сніданок</option><option>Обід</option><option>Вечеря</option><option>Перекус</option></select></label>'+ (catalog().length?'<label id="savedBlock19">Збережені продукти<select id="preset"><option value="">Обрати продукт</option>'+catalog().map((x,i)=>'<option value="'+i+'">'+esc(x.name)+'</option>').join('')+'</select></label>':'')+'<div style="display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px"><label>Розрахунок<select name="mode" id="mode"><option value="portion">На всю порцію</option><option value="100">На 100 г</option></select></label>'+unitSelect('unit')+'</div><div id="gramsBox"><label><span id="qtyTitle"></span><input name="grams" type="number" inputmode="decimal" min="0" step="any"></label></div><small id="editHint13" hidden>У старому записі збережено КБЖВ усієї порції. Якщо це цифри з етикетки на 100 г або 100 мл, вибери відповідний розрахунок. Числа в полях залишаться ті самі.</small><b id="basis13"></b><div class="grid">'+field('Калорії, ккал','k')+field('Білки, г','p')+field('Жири, г','f')+field('Вуглеводи, г','c')+'</div><div id="preview" class="muted" aria-live="polite"></div><p id="source1618" class="muted" hidden></p><label class="row"><span>Зберегти продукт у базі</span><input class="check" type="checkbox" name="remember"></label><button class="primary">Додати</button><button id="cancel13" type="button" hidden onclick="setTab(1)">Скасувати</button></form></section>'+(foodView==='dish'&&calcMode19!=='menu'?dishPanel():'')}
 if(tab===7){h='<h2>Мої продукти та страви</h2>'+favorites16()+'<section><h3>Збережені продукти та страви</h3>'+ (state.foods.map((x,i)=>'<div class="item"><b>'+esc(x.name)+'</b><p>'+macros16(x)+(x.mode==='100'?' / 100 '+unitText(x):' / порцію')+'</p><div class="row" style="flex-wrap:wrap"><button onclick="useSaved18('+i+')">До калькулятора</button><button type="button" class="danger" style="min-height:44px" onclick="removeSaved14('+i+')" aria-label="Видалити зі збережених: '+esc(x.name)+'">Видалити</button></div></div>').join('')||'<small>Поки немає записів.</small>')+'</section>'}
 if(tab===2){let ed=state.supp.find(x=>x.id===editingSupp);h='<h2>Добавки</h2><section><h3>Графік на день</h3>'+suppList()+'</section><section><h3>'+(ed?'Редагувати добавку':'Нова добавка')+'</h3><form id="supp"><label>Назва<input name="name" required maxlength="100" placeholder="Креатин" value="'+esc(ed?.name||'')+'"></label><label>Дозування<input name="dose" placeholder="За етикеткою або призначенням" value="'+esc(ed?.dose||'')+'"></label><label>Час приймання<span class="time169"><input name="time" type="time" required value="'+esc(ed?.time||'08:00')+'"></span></label><label>Повторення<select name="repeat"><option value="daily" '+(ed?.repeat!=='weekly'?'selected':'')+'>Щодня</option><option value="weekly" '+(ed?.repeat==='weekly'?'selected':'')+'>Вибрані дні тижня</option></select></label><div id="weekDays" class="grid">'+weekNames.map((name,i)=>'<label class="row">'+name+'<input class="check" type="checkbox" name="weekday" value="'+i+'" '+((ed?.weekdays||[0,1,2,3,4,5,6]).includes(i)?'checked':'')+'></label>').join('')+'</div><label class="row">Нагадування<input class="check" name="notify" type="checkbox" '+(ed?.notify!==false?'checked':'')+'></label><button class="primary">'+(ed?'Зберегти зміни':'Додати')+'</button>'+(ed?'<button type="button" onclick="cancelSupp()">Скасувати</button>':'')+'</form></section><section class="push169"><h3>Push-сповіщення на iPhone</h3><p class="muted" id="pushStatus">'+esc(pushStatus)+'</p><label>Ключ доступу до сервера<input id="pushToken" type="password" autocomplete="off" placeholder="ADMIN_TOKEN"></label><button class="primary wide" onclick="enablePush()">Увімкнути push-сповіщення</button><button class="wide" onclick="testPush()">Тестове сповіщення</button><button class="wide" onclick="syncPush(true)">Синхронізувати графік</button><button class="wide danger" onclick="disablePush()">Вимкнути push-сповіщення</button><p class="muted">Ключ вводиться лише на власному iPhone. Він зберігається локально у цьому застосунку. Графік та дані підписки передаються серверу. Підтримується один iPhone. Після зміни графіка потрібне успішне з’єднання з сервером.</p></section><section><h3>Керування графіком</h3>'+state.supp.map((x,i)=>'<div class="item"><b>'+esc(x.name)+'</b><p class="muted">'+esc(x.time)+' · '+esc(x.dose)+' · '+esc(repeatText(x))+' · '+(x.notify===false?'Без нагадувань':'Нагадування увімкнено')+'</p><div class="suppActions169"><button onclick="editSupp('+i+')">Редагувати</button><button class="danger" onclick="removeSupp('+i+')">Видалити</button></div></div>').join('')+'</section>'}
 if(tab===3){
@@ -841,7 +971,7 @@ if(tab===5)h=recipesPanel17();$('view').innerHTML=h;if(tab===4){$('theme163').va
 function suppList(){return state.supp.filter(x=>scheduled(x,date)).sort((a,b)=>a.time.localeCompare(b.time)).map(x=>'<div class="item row suppRow169"><div><b>'+esc(x.name)+'</b><br><small>'+esc(x.time)+' · '+esc(x.dose)+'</small><div class="overdue" data-due="'+esc(x.id)+'">'+(due(x)?'Час приймання настав':'')+'</div></div><input aria-label="Позначити приймання" class="check" type="checkbox" '+(day().done.includes(x.id)?'checked':'')+' onchange="toggleSupp(\''+x.id+'\')"></div>').join('')||'<p class="muted">Додай свої добавки та час приймання.</p>'}
 function graph(w){let vals=w.map(x=>x[1].weight),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1;let pts=vals.map((v,i)=>(10+i*280/(vals.length-1))+','+(110-(v-lo)*100/(hi-lo))).join(' ');return '<svg viewBox="0 0 300 120" role="img" aria-label="Графік ваги"><polyline points="'+pts+'" fill="none" stroke="var(--ui21,#c5ff38)" stroke-width="3"/></svg>'}
 function water(v){act(()=>day().water=Math.max(0,day().water+v))}function removeFood(i){act(()=>day().food.splice(i,1))}function removeSupp(i){act(()=>state.supp.splice(i,1))}function toggleSupp(id){act(()=>{let d=day();d.done=d.done.includes(id)?d.done.filter(x=>x!==id):[...d.done,id]})}
-const builtin=[['Куряче філе, сире',120,22.5,2.6,0],['Рис білий, сухий',365,7.1,0.7,80],['Гречка, суха',343,13.3,3.4,71.5],['Вівсяні пластівці, сухі',379,13.2,6.5,67.7],['Яйце ціле, сире',143,12.6,9.5,0.7],['Банан',89,1.1,0.3,22.8],['Яблуко',52,0.3,0.2,13.8],['Картопля, сира',77,2,0.1,17.5],['Помідор',18,0.9,0.2,3.9],['Огірок',15,0.7,0.1,3.6]].map(([name,k,p,f,c])=>({name:name+' (орієнтовно)',k,p,f,c,mode:'100',grams:100}));
+const builtin=[['Куряче філе, сире',120,22.5,2.6,0],['Рис білий, сухий',365,7.1,0.7,80],['Гречка, суха',343,13.3,3.4,71.5],['Вівсяні пластівці, сухі',379,13.2,6.5,67.7],['Яйце ціле, сире',143,12.6,9.5,0.7],['Банан',89,1.1,0.3,22.8],['Яблуко',52,0.3,0.2,13.8],['Картопля, сира',77,2,0.1,17.5],['Помідор',18,0.9,0.2,3.9],['Огірок',15,0.7,0.1,3.6]].map(([name,k,p,f,c])=>({name:name+' (орієнтовно)',k,p,f,c,mode:'100',grams:100,source:Source1618.make('base',{ref:'builtin'})}));
 function removeSaved14(i){
   const item=state.foods[i];
   if(!item||!confirm('Видалити «'+item.name+'» зі збережених? Записи у щоденнику та в обраному залишаться.'))return;
@@ -849,7 +979,7 @@ function removeSaved14(i){
 }
 function useSaved18(i){calcMode19='saved';foodView='single';recipeIngredient18=null;setTab(6);$('preset').value=String((state.favorites||[]).length+i);$('preset').onchange({target:$('preset')})}function catalog(){return [...(state.favorites||[]),...state.foods,...builtin]}
 function previewFood(){
-  const f=$('food');if(!f)return;
+  const f=$('food');if(!f)return;showSource1618(f);
   const a=f.elements;
   if(f.dataset.scanUnit)a.mode.value='100';
   const per=a.mode.value==='100',ml=a.unit.value==='ml',u=ml?'мл':'г',amount=n(a.grams.value);
@@ -867,7 +997,7 @@ function previewFood(){
 async function resetAll(){if(!confirm('Видалити всі записи, власні продукти, добавки та налаштування? Події, раніше імпортовані до Календаря iPhone, потрібно видалити окремо.'))return;if(prompt('Для остаточного видалення введи СКИНУТИ')!=='СКИНУТИ')return;try{if(pushEnabled()||pushCredential()){if(!await disablePush(true)){alert('Не вдалося видалити серверні нагадування. Підключи інтернет і повтори скидання.');return}}localStorage.removeItem(key);localStorage.removeItem('protocol-ui-theme');localStorage.removeItem('protocol-ui-speech');applyTheme163('dark');state=defaults();onboarding1615=true;openedMeal167=null;editingSupp=null;ingredients=[];dishName='';dishYield='';dishPortion='';dishMeal='Сніданок';foodView='single';date=today();tab=0;render()}catch{alert('Не вдалося скинути дані.')}}
 function due(x){return x.notify!==false&&scheduled(x,date)&&date===today()&&!day().done.includes(x.id)&&x.time<=new Date().toTimeString().slice(0,5)}
 function reminderTick(){if(date!==today()||document.hidden)return;document.querySelectorAll('[data-due]').forEach(el=>{let x=state.supp.find(s=>s.id===el.dataset.due);el.textContent=x&&due(x)?'Час приймання настав':''})}
-function bind(){if($('scan15')){bindPlate15();return}if(tab===6){for(let [id,m] of [['barcodeBlock19','barcode'],['photoBlock19','photo'],['savedBlock19','saved']])if($(id))$(id).hidden=calcMode19!==m&&calcMode19!=='ingredient';}if($('barcode')){ $('barcodeLookup').onclick=lookupBarcode;$('barcodeCamera').onclick=startBarcode;$('barcodeStop').onclick=stopBarcode;$('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookupBarcode()}} }if($('labelPhoto'))$('labelPhoto').onchange=scanLabel;if($('dishForm'))bindDish();if($('food')){if(calcMode19==='manual'||calcMode19==='photo')$('mode').value='100';$('food').addEventListener('input',previewFood);previewFood();if(recipeIngredient18!==null)$('food').querySelector('button.primary').textContent='Додати інгредієнт до страви';$('food').onsubmit=e=>{e.preventDefault();if(e.target.dataset.aiPending==='1')return;if(e.target.dataset.aiReview==='1'&&!confirm('Ти перевірив усі значення КБЖВ за етикеткою та фактичну кількість?'))return;let f=new FormData(e.target),x={name:f.get('name').trim(),meal:f.get('meal')};if(!x.name)return;let mode=e.target.dataset.scanUnit?'100':f.get('mode'), grams=n(f.get('grams'));if(mode==='100'&&grams<=0){alert('Вкажи кількість більше нуля.');return}x.unit=f.get('unit');let base={...x,mode,grams};for(let k of nutrientKeys)base[k]=n(f.get(k));
+function bind(){if($('scan15')){bindPlate15();return}if(tab===6){for(let [id,m] of [['barcodeBlock19','barcode'],['photoBlock19','photo'],['savedBlock19','saved']])if($(id))$(id).hidden=calcMode19!==m&&calcMode19!=='ingredient';}if($('barcode')){ $('barcodeLookup').onclick=lookupBarcode;$('barcodeCamera').onclick=startBarcode;$('barcodeStop').onclick=stopBarcode;$('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookupBarcode()}} }if($('labelPhoto'))$('labelPhoto').onchange=scanLabel;if($('dishForm'))bindDish();if($('food')){if(calcMode19==='manual'||calcMode19==='photo')$('mode').value='100';$('food').addEventListener('input',previewFood);previewFood();if(recipeIngredient18!==null)$('food').querySelector('button.primary').textContent='Додати інгредієнт до страви';$('food').onsubmit=e=>{e.preventDefault();if(e.target.dataset.aiPending==='1')return;if(e.target.dataset.aiReview==='1'&&!confirm('Ти перевірив усі значення КБЖВ за етикеткою та фактичну кількість?'))return;let f=new FormData(e.target),x={name:f.get('name').trim(),meal:f.get('meal')};if(!x.name)return;let mode=e.target.dataset.scanUnit?'100':f.get('mode'), grams=n(f.get('grams'));if(mode==='100'&&grams<=0){alert('Вкажи кількість більше нуля.');return}x.unit=f.get('unit');x.source=formSource1618(e.target,true);let base={...x,mode,grams};for(let k of nutrientKeys)base[k]=n(f.get(k));
 // read the fields above → calculate in the module → the entry below
 Object.assign(x,Calc1614.fromForm(mode,grams,base));if(grams>0)x.grams=grams;
 if(mode!=='100'&&x.per100){base.per100=x.per100;base.per100Auto=true}
@@ -880,8 +1010,8 @@ if(edit){
   if(!x.grams)delete item.grams;
   act(()=>{day().food[edit.i]=item;openedMeal167={date,meal:item.meal};if(f.get('remember'))state.foods.push(base);tab=1});return
 }
-if(recipeIngredient18!==null){if(mode!=='100'||grams<=0){alert('Вкажи КБЖВ на 100 г або 100 мл та кількість інгредієнта.');return}ingredients.push({name:x.name,unit:x.unit,grams,k:base.k,p:base.p,f:base.f,c:base.c});if(f.get('remember')){state.foods.push(base);save()}recipeIngredient18=null;calcMode19='dish';foodView='dish';render();return}act(()=>{day().food.push(x);if(f.get('remember'))state.foods.push(base)})};if($('preset'))$('preset').onchange=e=>{if(e.target.value==='')return;let x=catalog()[Number(e.target.value)], form=$('food');fill13(form,x,foodBase13(x))}}
-if($('supp')){let f=$('supp');const vis=()=>$('weekDays').hidden=f.elements.repeat.value!=='weekly';f.elements.repeat.onchange=vis;vis();f.onsubmit=e=>{e.preventDefault();let data=new FormData(f),name=data.get('name').trim(),repeat=data.get('repeat'),weekdays=data.getAll('weekday').map(Number);if(!name)return;if(repeat==='weekly'&&!weekdays.length){alert('Обери хоча б один день.');return}let x={id:editingSupp||Date.now().toString(36)+Math.random().toString(36).slice(2),name,dose:data.get('dose'),time:data.get('time'),repeat,weekdays,notify:data.has('notify')};act(()=>{let i=state.supp.findIndex(a=>a.id===editingSupp);if(i>=0)state.supp[i]=x;else state.supp.push(x);editingSupp=null})}};if($('weight'))$('weight').onsubmit=e=>{e.preventDefault();let v=n(new FormData(e.target).get('weight'));if(v>0){act(()=>day().weight=v);weightProfile1615(v)}};if($('goals'))$('goals').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),gl={};for(let k of Norms1615.GOAL_KEYS)gl[k]=n(f.get(k));const diff=Norms1615.mismatch(gl);if(diff&&!confirm('Калорії не збігаються з БЖВ: білки, жири й вуглеводи дають '+fmt(Norms1615.kcalOf(gl))+' ккал, а вказано '+fmt(gl.k)+' ккал. Зберегти все одно?'))return;act(()=>setGoals1615(gl,'manual'))};if($('profile1615'))bindProfile1615();if($('import'))$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(schemaOf1613(x)>SCHEMA1613){alert('Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено.');return}x=migrate1613(x);if(!x)throw Error();let validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);if(!x.goals||!x.days||!Array.isArray(x.supp)||!Array.isArray(x.foods)||!x.foods.every(validFood)||!Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)||!Object.values(x.days).every(d=>Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))||!x.supp.every(s=>typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string'))throw Error();if(confirm('Замінити всі поточні дані резервною копією?')){onboarding1615=false;act(()=>state=x)}}catch{alert('Некоректний файл резервної копії.')}}}
+if(recipeIngredient18!==null){if(mode!=='100'||grams<=0){alert('Вкажи КБЖВ на 100 г або 100 мл та кількість інгредієнта.');return}ingredients.push({name:x.name,unit:x.unit,grams,k:base.k,p:base.p,f:base.f,c:base.c,source:x.source});if(f.get('remember')){state.foods.push(base);save()}recipeIngredient18=null;calcMode19='dish';foodView='dish';render();return}act(()=>{day().food.push(x);if(f.get('remember'))state.foods.push(base)})};if($('preset'))$('preset').onchange=e=>{if(e.target.value==='')return;let x=catalog()[Number(e.target.value)], form=$('food');fill13(form,x,foodBase13(x))}}
+if($('supp')){let f=$('supp');const vis=()=>$('weekDays').hidden=f.elements.repeat.value!=='weekly';f.elements.repeat.onchange=vis;vis();f.onsubmit=e=>{e.preventDefault();let data=new FormData(f),name=data.get('name').trim(),repeat=data.get('repeat'),weekdays=data.getAll('weekday').map(Number);if(!name)return;if(repeat==='weekly'&&!weekdays.length){alert('Обери хоча б один день.');return}let x={id:editingSupp||Date.now().toString(36)+Math.random().toString(36).slice(2),name,dose:data.get('dose'),time:data.get('time'),repeat,weekdays,notify:data.has('notify')};act(()=>{let i=state.supp.findIndex(a=>a.id===editingSupp);if(i>=0)state.supp[i]=x;else state.supp.push(x);editingSupp=null})}};if($('weight'))$('weight').onsubmit=e=>{e.preventDefault();let v=n(new FormData(e.target).get('weight'));if(v>0){act(()=>day().weight=v);weightProfile1615(v)}};if($('goals'))$('goals').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target),gl={};for(let k of Norms1615.GOAL_KEYS)gl[k]=n(f.get(k));const diff=Norms1615.mismatch(gl);if(diff&&!confirm('Калорії не збігаються з БЖВ: білки, жири й вуглеводи дають '+fmt(Norms1615.kcalOf(gl))+' ккал, а вказано '+fmt(gl.k)+' ккал. Зберегти все одно?'))return;act(()=>setGoals1615(gl,'manual'))};if($('profile1615'))bindProfile1615();if($('import'))$('import').onchange=async e=>{try{let x=JSON.parse(await e.target.files[0].text());if(schemaOf1613(x)>SCHEMA1613){alert('Цю резервну копію створено новішою версією PROTOCOL. Онови застосунок і спробуй ще раз. Поточні дані не змінено.');return}x=migrate1613(x);if(!x)throw Error();let validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0)&&Source1618.validEntry(f);if(!x.goals||!x.days||!Array.isArray(x.supp)||!Array.isArray(x.foods)||!x.foods.every(validFood)||(Array.isArray(x.favorites)&&!x.favorites.every(f=>Source1618.validEntry(f)))||!Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)||!Object.values(x.days).every(d=>Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))||!x.supp.every(s=>typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string'))throw Error();if(confirm('Замінити всі поточні дані резервною копією?')){onboarding1615=false;act(()=>state=x)}}catch{alert('Некоректний файл резервної копії.')}}}
 
 function parseLabel(raw){
  const out={}, conflicts=new Set();
@@ -1090,8 +1220,11 @@ function bindPlate15(){
     $('history16').hidden=history.length<2;
     undo.hidden=!snapshot;
   }
-  let origin1610='',sources1611=[];
+  let origin1610='',sources1611=[],was1618=null;
+  // Source for the entry (1.16.18): AI estimate, chain menu found on the web, the built-in chain table.
+  const src1618=o=>o==='web'?Source1618.make('chain',{ref:'web',links:sources1611}):o==='menu'?Source1618.make('chain',{ref:'menu'}):Source1618.make('ai');
   function mark1610(source){
+    if(source==='manual'&&origin1610!=='manual')was1618=src1618(origin1610);
     origin1610=source;
     $('links1611').replaceChildren();
     if(source==='manual')sources1611=[];
@@ -1108,7 +1241,7 @@ function bindPlate15(){
   review.addEventListener('click',e=>{if(e.target.closest('#add15,#rows15 .danger'))modified1610()});
   function show16(d){
     sources1611=(Array.isArray(d.links)?d.links:[]).filter(v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}}).slice(0,10);
-    mark1610(d.menuMatch&&sources1611.length?'web':d.official?'menu':d.restoredSource||'ai');
+    mark1610(d.menuMatch&&sources1611.length?'web':d.official?'menu':d.restoredSource||'ai');if(d.restoredWas)was1618=d.restoredWas;
     rows.replaceChildren();d.items.forEach(add);
     $('name15').value=d.name||'Страва';
     $('percent15').value=d.percent??100;
@@ -1251,12 +1384,14 @@ function bindPlate15(){
     const searchMenu=$('search1611').checked&&!!description;
     const match=(!searchMenu||!menuReady1611)&&!edit&&official1610(description);
     if(match){
-      if(!confirm((searchMenu?'Онлайн-пошук ще не готовий. Скористатися довідником?\n':'')+match.name+' Україна · '+match.note.split(' · ').slice(1,3).join(' · ')+'\nВикористати стандартну порцію без змін? Фото не аналізуватиметься.'+(result.hidden?'':' Поточну оцінку буде замінено.')))return;
+      if(!confirm((searchMenu?'Онлайн-пошук ще не готовий. Скористатися довідником?\n':'')+match.name+' Україна · '+match.note.split(' · ').slice(1,3).join(' · ')+'\nВикористати стандартну порцію без змін? Фото не аналізуватиметься.'+(result.hidden?'':' Поточну оцінку буде замінено.'+(origin1610==='manual'?' Значення, змінені вручну, буде замінено.':''))))return;
       history=['Ви · '+description,'Довідник · '+match.note];snapshot=null;
       chat.value='';msg.textContent='';report('');show16(match);
       result.scrollIntoView({block:'start'});return;
     }
-    if(!edit&&!result.hidden&&!confirm('Замінити поточну оцінку й правки новим платним аналізом?'))return;
+    const manual1618=origin1610==='manual'?' Значення, змінені вручну, буде замінено.':'';
+    if(!edit&&!result.hidden&&!confirm('Замінити поточну оцінку й правки новим платним аналізом?'+manual1618))return;
+    if(edit&&manual1618&&!confirm('Уточнення перерахує склад.'+manual1618+' Продовжити?'))return;
     const token=pushCredential()||sessionKey||(prompt('Введи ADMIN_TOKEN сервера PROTOCOL. Не вводь ключ OpenAI.')||'').trim();
     if(!token)return report('Потрібен ключ доступу до сервера.');
     const previous=edit?{name:$('name15').value.trim(),percent:$('percent15').valueAsNumber,items:read(),context:history.join('\n').slice(-2400)}:null;
@@ -1280,7 +1415,7 @@ function bindPlate15(){
       if(d&&searchMenu&&!Array.isArray(d.links))d.note='Пошук не підключено. Онови сервер до 2.3.0. '+(d.note||'');
       if(!d?.items?.length||!calcPlate15(d.items,d.percent??100))return report('Не вдалося оцінити страву. Уточни склад.');
       sessionKey=token;
-      snapshot=edit?{...previous,restoredSource:origin1610,links:sources1611,note:$('note15').textContent,history}:null;
+      snapshot=edit?{...previous,restoredSource:origin1610,restoredWas:origin1610==='manual'?was1618:null,links:sources1611,note:$('note15').textContent,history}:null;
       history=[...(edit?history:[]),'Ви · '+(description||'Фото страви'),'AI · '+(d.note||d.name)].slice(-12);
       chat.value='';msg.textContent='';report('');
       show16(d);
@@ -1294,6 +1429,8 @@ function bindPlate15(){
     if(chat.value.trim()&&!confirm("Зберегти без ненадісланого уточнення?"))return;
     if(status.textContent&&!confirm('Зберегти попередню оцінку без повторного аналізу?'))return;
     const entry={name:$('name15').value.trim(),meal:$('meal15').value,unit:'g',...t.portion,per100:t.per100,estimated:!['web','menu'].includes(origin1610),nutritionSource:origin1610,menuLinks:sources1611,ingredients:read(),yield:t.full.grams};
+    entry.source=origin1610==='manual'?Source1618.edit(was1618||Source1618.make('ai')):src1618(origin1610);
+    for(const i of entry.ingredients)i.source=Source1618.make(entry.source.type,{...entry.source,links:undefined});
     act(()=>{day().food.push(entry);openedMeal167={date,meal:entry.meal};calcMode19='menu';tab=1});window.scrollTo(0,0)
   }
 }
@@ -1322,7 +1459,7 @@ async function scanLabel(e){
   let timer;const ctl=new AbortController(),button=form.querySelector('button.primary');
   form.dataset.aiPending='1';delete form.dataset.aiReview;delete form.dataset.scanUnit;form.elements.mode.disabled=false;input.disabled=true;button.disabled=true;details.hidden=true;preview.hidden=true;
   form.elements.mode.value='100';
-  for(const k of ['name','grams','k','p','f','c'])form.elements[k].value='';
+  for(const k of ['name','grams','k','p','f','c'])form.elements[k].value='';prefill1618(form,null);
   previewFood();
   try{
     status.textContent='Підготовка фото…';
@@ -1365,9 +1502,11 @@ function dishTotals(){return Calc1614.sum(ingredients.map(Calc1614.portion))}
 function dishPanel(){let t=dishTotals();return '<section><h3>Конструктор страви</h3><form id="dishForm"><label>Назва страви<input name="dishName" value="'+esc(dishName)+'" maxlength="100" required></label><label>Прийом їжі<select name="dishMeal">'+['Сніданок','Обід','Вечеря','Перекус'].map(x=>'<option '+(x===dishMeal?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Продукт із бази<select id="dishPreset"><option value="">Ввести вручну</option>'+catalog().filter(x=>x.mode==='100').map((x,i)=>'<option value="'+i+'">'+esc(x.name)+'</option>').join('')+'</select></label><label>Інгредієнт<input id="ingName"></label>'+unitSelect('ingUnit')+'<div class="grid">'+['k','p','f','c'].map((k,i)=>'<label>'+['Ккал','Б','Ж','В'][i]+'<span class="ingUnitText">/ 100 г</span><input id="ing'+k+'" type="number" min="0" step="any"></label>').join('')+'</div><label><span id="addedUnit">Додано, г</span><input id="ingGrams" type="number" min="0.1" step="any" value="100"></label><button type="button" onclick="addIngredient()">+ Додати інгредієнт</button><div>'+ingredients.map((x,i)=>'<div class="item row"><span>'+esc(x.name)+' · '+qty(x)+fmt(Calc1614.portion(x).k)+' ккал</span><button type="button" onclick="removeIngredient('+i+')">×</button></div>').join('')+'</div><label>'+(t.ml?'Вага готової страви, г (для поділу чи збереження)':'Вага готової страви, г (необов’язково)')+'<input name="yield" type="number" min="0.1" step="any" value="'+esc(dishYield)+'" placeholder="'+(t.ml?'Зваж готову страву':'Сума ваги інгредієнтів')+'"></label><label>З’їдена порція, г (необов’язково)<input name="portion" type="number" min="0.1" step="any" value="'+esc(dishPortion)+'" placeholder="Уся страва"></label><div id="dishTotal"></div><label class="row">Зберегти рецепт у базі<input class="check" name="rememberDish" type="checkbox"></label><button class="primary">Додати страву до щоденника</button></form><small>Якщо вага після приготування змінилася, вкажи фактичну вагу готової страви.</small></section>'}
 function keepDish(){let f=$('dishForm');if(!f)return;dishName=f.elements.dishName.value;dishMeal=f.elements.dishMeal.value;dishYield=f.elements.yield.value;dishPortion=f.elements.portion.value}
 function dishPreview(){keepDish();let t=dishTotals(),y=n(dishYield)||(t.ml?0:t.grams),p=n(dishPortion)||y;if(t.ml&&!y){$('dishTotal').textContent='Уся страва: '+macros16(t)+'. Для окремої порції або збереження рецепта вкажи вагу готової страви.';return}const m=Calc1614.share(t,y,p).portion;$('dishTotal').textContent='Уся страва: '+fmt(t.k)+' ккал · Порція: '+fmt(m.k)+' ккал · Б '+fmt(m.p)+' / Ж '+fmt(m.f)+' / В '+fmt(m.c)+' г'}
-function addIngredient(){keepDish();let x={name:$('ingName').value.trim(),unit:$('ingUnit').value,grams:Number($('ingGrams').value)};if(!x.name||!Number.isFinite(x.grams)||x.grams<=0){alert('Введи назву та кількість.');return}for(let k of ['k','p','f','c']){let v=$('ing'+k).value;x[k]=Number(v);if(v===''||!Number.isFinite(x[k])||x[k]<0){alert('Заповни всі значення БЖВ та калорій.');return}}ingredients.push(x);render()}
+function addIngredient(){keepDish();let x={name:$('ingName').value.trim(),unit:$('ingUnit').value,grams:Number($('ingGrams').value)};if(!x.name||!Number.isFinite(x.grams)||x.grams<=0){alert('Введи назву та кількість.');return}for(let k of ['k','p','f','c']){let v=$('ing'+k).value;x[k]=Number(v);if(v===''||!Number.isFinite(x[k])||x[k]<0){alert('Заповни всі значення БЖВ та калорій.');return}}const pf=$('dishForm')?.ingPrefill1618;x.source=!pf?Source1618.make('manual'):pf.snap===ingSnap1618()?Source1618.make(pf.source.type,pf.source):Source1618.edit(pf.source);ingredients.push(x);render()}
+// Constructor: the values of the ingredient fields when a saved product filled them (1.16.18).
+function ingSnap1618(){return ['k','p','f','c'].map(k=>String(n($('ing'+k).value))).join('|')}
 function removeIngredient(i){keepDish();ingredients.splice(i,1);render()}
-function bindDish(){const refreshUnit=()=>{let u=unitText({unit:$('ingUnit').value});$('addedUnit').textContent='Додано, '+u;document.querySelectorAll('.ingUnitText').forEach(el=>el.textContent='/ 100 '+u)};$('ingUnit').onchange=refreshUnit;let f=$('dishForm');f.addEventListener('input',dishPreview);$('dishPreset').onchange=e=>{if(e.target.value==='')return;let x=catalog().filter(x=>x.mode==='100')[Number(e.target.value)];$('ingName').value=x.name;$('ingUnit').value=unitOf(x);refreshUnit();for(let k of ['k','p','f','c'])$('ing'+k).value=x[k]};f.onsubmit=e=>{e.preventDefault();keepDish();let t=dishTotals(),y=n(dishYield)||(t.ml?0:t.grams),p=n(dishPortion)||y;const whole=t.ml>0&&!y&&!dishPortion&&!f.elements.rememberDish.checked;if(t.ml&&!y&&!whole)return alert('Вкажи вагу готової страви в грамах.');if(!ingredients.length||!dishName.trim()||(!whole&&(y<=0||p<=0||p>y))){alert('Додай інгредієнти та перевір вагу порції.');return}let x={name:dishName.trim(),meal:dishMeal,unit:whole&&!t.grams?'ml':'g',grams:whole?(t.grams?0:t.ml):p,ingredients:ingredients.map(x=>({...x})),yield:y};const dish=Calc1614.share(t,whole?x.grams:y,x.grams);Object.assign(x,whole?Calc1614.share(t,0,0).portion:dish.portion);if(dish.per100&&x.grams>0){x.per100=dish.per100;x.per100Auto=true}let remember=f.elements.rememberDish.checked;act(()=>{day().food.push(x);if(remember){let recipe={name:x.name,mode:'100',grams:100,ingredients:x.ingredients,yield:y,...Calc1614.share(t,y,0).per100};state.foods.push(recipe)}ingredients=[];dishName='';dishYield='';dishPortion='';recipeActive18=null;recipeIngredient18=null;calcMode19='menu';foodView='single'})};dishPreview()}
+function bindDish(){const refreshUnit=()=>{let u=unitText({unit:$('ingUnit').value});$('addedUnit').textContent='Додано, '+u;document.querySelectorAll('.ingUnitText').forEach(el=>el.textContent='/ 100 '+u)};$('ingUnit').onchange=refreshUnit;let f=$('dishForm');f.addEventListener('input',dishPreview);$('dishPreset').onchange=e=>{if(e.target.value==='')return;let x=catalog().filter(x=>x.mode==='100')[Number(e.target.value)];$('ingName').value=x.name;$('ingUnit').value=unitOf(x);refreshUnit();for(let k of ['k','p','f','c'])$('ing'+k).value=x[k];f.ingPrefill1618={source:Source1618.of(x),snap:ingSnap1618()}};f.onsubmit=e=>{e.preventDefault();keepDish();let t=dishTotals(),y=n(dishYield)||(t.ml?0:t.grams),p=n(dishPortion)||y;const whole=t.ml>0&&!y&&!dishPortion&&!f.elements.rememberDish.checked;if(t.ml&&!y&&!whole)return alert('Вкажи вагу готової страви в грамах.');if(!ingredients.length||!dishName.trim()||(!whole&&(y<=0||p<=0||p>y))){alert('Додай інгредієнти та перевір вагу порції.');return}let x={name:dishName.trim(),meal:dishMeal,unit:whole&&!t.grams?'ml':'g',grams:whole?(t.grams?0:t.ml):p,ingredients:ingredients.map(x=>({...x})),yield:y,source:Source1618.worst(ingredients.map(Source1618.of))};const dish=Calc1614.share(t,whole?x.grams:y,x.grams);Object.assign(x,whole?Calc1614.share(t,0,0).portion:dish.portion);if(dish.per100&&x.grams>0){x.per100=dish.per100;x.per100Auto=true}let remember=f.elements.rememberDish.checked;act(()=>{day().food.push(x);if(remember){let recipe={name:x.name,mode:'100',grams:100,ingredients:x.ingredients,yield:y,source:x.source,...Calc1614.share(t,y,0).per100};state.foods.push(recipe)}ingredients=[];dishName='';dishYield='';dishPortion='';recipeActive18=null;recipeIngredient18=null;calcMode19='menu';foodView='single'})};dishPreview()}
 
 
 let scannerGeneration=0,scannerStream=null,scannerReader=null,scannerControls=null,barcodeLibrary=null;
@@ -1376,7 +1515,7 @@ function loadBarcodeLibrary(){if(window.ZXingBrowser)return Promise.resolve(wind
 function normalizeBarcode(v){return String(v).replace(/[\s-]/g,'')}
 function validBarcode(v){return /^\d{8}$|^\d{12,14}$/.test(v)}
 async function startBarcode(){stopBarcode();let gen=scannerGeneration,video=$('barcodeVideo'),status=$('barcodeStatus');if(!video)return;$('barcodeCamera').disabled=true;$('barcodeStop').hidden=false;video.hidden=false;status.textContent='Запуск камери…';let detected=false;const accept=code=>{code=normalizeBarcode(code);if(detected||gen!==scannerGeneration||!validBarcode(code))return;detected=true;stopBarcode();$('barcode').value=code;lookupBarcode()};try{let detector=null;if('BarcodeDetector'in window){try{let formats=await BarcodeDetector.getSupportedFormats();let supported=['ean_13','ean_8','upc_a','upc_e','itf'].filter(x=>formats.includes(x));if(supported.length)detector=new BarcodeDetector({formats:supported})}catch{}}if(gen!==scannerGeneration)return;if(detector){let stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(gen!==scannerGeneration){stream.getTracks().forEach(t=>t.stop());return}scannerStream=stream;video.srcObject=stream;await video.play();status.textContent='Наведи камеру на штрихкод.';const scan=async()=>{if(gen!==scannerGeneration)return;try{let codes=await detector.detect(video);if(codes.length)accept(codes[0].rawValue)}catch{}if(gen===scannerGeneration)setTimeout(scan,180)};scan()}else{let Z=await loadBarcodeLibrary();if(gen!==scannerGeneration)return;let reader=new Z.BrowserMultiFormatReader();scannerReader=reader;let controls=await reader.decodeFromConstraints({video:{facingMode:{ideal:'environment'}},audio:false},video,(result,error,ctrl)=>{if(gen!==scannerGeneration){if(ctrl)ctrl.stop();return}if(result){scannerControls=ctrl;accept(result.getText())}});if(gen!==scannerGeneration){controls.stop();return}scannerControls=controls;status.textContent='Наведи камеру на штрихкод.'}}catch(e){if(gen===scannerGeneration){stopBarcode();status.textContent='Не вдалося запустити камеру. Перевір дозвіл або введи номер вручну.'}}}
-async function lookupBarcode(){let input=$('barcode'),status=$('barcodeStatus'),form=$('food'),button=$('barcodeLookup');if(!input||!form)return;let code=normalizeBarcode(input.value);if(!validBarcode(code)){status.textContent='Введи 8, 12, 13 або 14 цифр штрихкоду.';return}button.disabled=true;status.textContent='Пошук у Open Food Facts…';let timer,controller=new AbortController();try{timer=setTimeout(()=>controller.abort(),15000);let response=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_uk,brands,nutriments,code',{signal:controller.signal});if(response.status===404){status.textContent='Продукт не знайдено. Сфотографуй етикетку або введи дані вручну.';return}if(!response.ok)throw Error('http');let data=await response.json();if(!form.isConnected)return;if(!data.product||data.status===0){status.textContent='Продукт не знайдено. Сфотографуй етикетку або введи дані вручну.';return}let p=data.product,q=p.nutriments||{},name=p.product_name_uk||p.product_name||p.brands||code;form.elements.name.value=String(name).slice(0,100);delete form.dataset.aiReview;delete form.dataset.scanUnit;form.elements.mode.disabled=false;form.elements.mode.value='100';let vals={k:q['energy-kcal_100g']??(q['energy-kj_100g']!=null?Number(q['energy-kj_100g'])/4.184:null),p:q.proteins_100g,f:q.fat_100g,c:q.carbohydrates_100g};let count=0;for(let k of ['k','p','f','c']){let v=vals[k],num=Number(v);let ok=v!=null&&v!==''&&Number.isFinite(num)&&num>=0&&num<=(k==='k'?1000:100);form.elements[k].value=ok?fmt(num):'';if(ok)count++}form.elements.remember.checked=true;previewFood();status.textContent='Знайдено: '+name+'. Заповнено '+count+' з 4 показників. Обери г або мл за етикеткою, заповни пропуски й введи порцію.'}catch(e){status.textContent='Помилка пошуку. Перевір інтернет або введи дані вручну.'}finally{clearTimeout(timer);button.disabled=false}}
+async function lookupBarcode(){let input=$('barcode'),status=$('barcodeStatus'),form=$('food'),button=$('barcodeLookup');if(!input||!form)return;let code=normalizeBarcode(input.value);if(!validBarcode(code)){status.textContent='Введи 8, 12, 13 або 14 цифр штрихкоду.';return}button.disabled=true;status.textContent='Пошук у Open Food Facts…';let timer,controller=new AbortController();try{timer=setTimeout(()=>controller.abort(),15000);let response=await fetch('https://world.openfoodfacts.org/api/v2/product/'+encodeURIComponent(code)+'.json?fields=product_name,product_name_uk,brands,nutriments,code',{signal:controller.signal});if(response.status===404){status.textContent='Продукт не знайдено. Сфотографуй етикетку або введи дані вручну.';return}if(!response.ok)throw Error('http');let data=await response.json();if(!form.isConnected)return;if(!data.product||data.status===0){status.textContent='Продукт не знайдено. Сфотографуй етикетку або введи дані вручну.';return}let p=data.product,q=p.nutriments||{},name=p.product_name_uk||p.product_name||p.brands||code;form.elements.name.value=String(name).slice(0,100);delete form.dataset.aiReview;delete form.dataset.scanUnit;form.elements.mode.disabled=false;form.elements.mode.value='100';let vals={k:q['energy-kcal_100g']??(q['energy-kj_100g']!=null?Number(q['energy-kj_100g'])/4.184:null),p:q.proteins_100g,f:q.fat_100g,c:q.carbohydrates_100g};let count=0;for(let k of ['k','p','f','c']){let v=vals[k],num=Number(v);let ok=v!=null&&v!==''&&Number.isFinite(num)&&num>=0&&num<=(k==='k'?1000:100);form.elements[k].value=ok?fmt(num):'';if(ok)count++}form.elements.remember.checked=true;prefill1618(form,Source1618.make('base',{ref:'off'}));previewFood();status.textContent='Знайдено: '+name+'. Заповнено '+count+' з 4 показників. Обери г або мл за етикеткою, заповни пропуски й введи порцію.'}catch(e){status.textContent='Помилка пошуку. Перевір інтернет або введи дані вручну.'}finally{clearTimeout(timer);button.disabled=false}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBarcode()});
 
 
@@ -1439,8 +1578,8 @@ async function cloudFetch1612(path,opt={}){
 }
 // Same rules as importing a backup file.
 function cloudValid1612(x){
-  const validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0);
-  return !!x&&typeof x==='object'&&!!x.goals&&!!x.days&&typeof x.days==='object'&&Array.isArray(x.supp)&&Array.isArray(x.foods)&&x.foods.every(validFood)&&
+  const validFood=f=>f&&typeof f.name==='string'&&['k','p','f','c'].every(k=>Number.isFinite(f[k])&&f[k]>=0)&&Source1618.validEntry(f);
+  return !!x&&typeof x==='object'&&!!x.goals&&!!x.days&&typeof x.days==='object'&&Array.isArray(x.supp)&&Array.isArray(x.foods)&&x.foods.every(validFood)&&(!Array.isArray(x.favorites)||x.favorites.every(f=>Source1618.validEntry(f)))&&
     Object.keys(defaults().goals).every(k=>Number.isFinite(x.goals[k])&&x.goals[k]>=0)&&
     Object.values(x.days).every(d=>d&&Array.isArray(d.food)&&d.food.every(validFood)&&Array.isArray(d.done)&&Number.isFinite(d.water)&&(d.weight===null||Number.isFinite(d.weight)))&&
     x.supp.every(s=>s&&typeof s.id==='string'&&/^[a-z0-9]+$/.test(s.id)&&typeof s.time==='string');

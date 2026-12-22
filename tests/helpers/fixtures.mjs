@@ -53,3 +53,16 @@ export const V3 = (() => {
   x.goalHistory = [{ from: "2026-12-01", ...x.goals, source: "manual" }];
   return x;
 })();
+// What 3 → 4 must give (1.16.18): `source` on every entry, part of a dish and saved product; numbers untouched.
+// None of these entries says where its numbers came from, so all are «невідомо»; a dish of parts takes
+// the least reliable source of its parts (ref "parts").
+export const UNKNOWN = Object.freeze({ type: "unknown", confirmed: false, edited: false });
+export const V4 = (() => {
+  const x = structuredClone(V3);
+  x.schemaVersion = 4;
+  const d1 = x.days["2026-12-01"].food;
+  for (const e of [d1[0], d1[1], d1[2], x.days["2026-12-02"].food[0], x.foods[0], x.favorites[0]]) e.source = { ...UNKNOWN };
+  for (const p of d1[3].parts168) p.source = { ...UNKNOWN };
+  d1[3].source = { ...UNKNOWN, ref: "parts" };
+  return x;
+})();

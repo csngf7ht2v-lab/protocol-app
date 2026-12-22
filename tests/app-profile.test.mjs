@@ -126,11 +126,12 @@ test("возраст: до 14 — без норм с сообщением; 14–
 
 test("«Щоденні цілі»: несогласованные калории — предупреждение; «Скасувати» не сохраняет, запись «manual» с сегодняшнего дня", async () => {
   const a = await openApp(browser, { seed: V3, confirm: false });
+  const start = await stored(a.page); // V3 data after the 1.16.18 migration (only `source` is added)
   await a.page.evaluate(() => { setTab(3); openCabinet163("goals"); });
   await a.page.fill("#goals [name=k]", "3000");
   await a.page.click("#goals button.primary");
   assert.deepEqual(a.dialogs, ["confirm: Калорії не збігаються з БЖВ: білки, жири й вуглеводи дають 2110 ккал, а вказано 3000 ккал. Зберегти все одно?"]);
-  assert.deepEqual(await stored(a.page), V3, "отказ — ничего не сохранено");
+  assert.deepEqual(await stored(a.page), start, "отказ — ничего не сохранено");
   await a.page.fill("#goals [name=k]", "2110");
   await a.page.click("#goals button.primary");
   assert.equal(a.dialogs.length, 1, "согласованные цели — без вопроса");

@@ -239,7 +239,8 @@ test("Головна, Харчування, Щоденник по приёмам
     const t = Calc.sum(list);
     assert.ok(diary.includes(`${meal}${f(t.k)} ккалБ ${f(t.p)} г · Ж ${f(t.f)} г · В ${f(t.c)} г`), "Щоденник: " + meal);
   }
-  const summary = await summaryText();
+  // 1.16.18: right after the total, «Підсумок дня» may show the line «з них за оцінкою ШІ: N ккал»
+  const summary = (await summaryText()).replace(/з них за оцінкою ШІ: [\d.]+ ккал/, "");
   assert.ok(summary.includes(`${f(sum.k)} ккал` + macros(sum)), "Підсумок дня: итог");
   assert.deepEqual(await page.evaluate(() => [totals(), (({ k, p, f, c }) => ({ k, p, f, c }))(sum16(day().food))]), [pick(sum), pick(sum)], "totals = sum16 = модуль");
 });

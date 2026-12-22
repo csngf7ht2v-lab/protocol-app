@@ -33,3 +33,12 @@ const rawBalance = vm.runInContext(BALANCE_SOURCE + "\nBalance1617", vm.createCo
 export const Balance = Object.fromEntries(Object.entries(rawBalance).map(([k, v]) => [k, typeof v === "function" ? (...a) => {
   const r = v(...a); return typeof r === "object" && r !== null ? copy(r) : r;
 } : copy(v)]));
+
+// The source module (1.16.18), in its own empty context.
+const sr = html.match(/\/\/ ==== SOURCE MODULE 1618: START ====\n([\s\S]*?)\/\/ ==== SOURCE MODULE 1618: END ====/);
+if (!sr) throw new Error("SOURCE MODULE block not found in index.html");
+export const SOURCE_SOURCE = sr[1];
+const rawSource = vm.runInContext(SOURCE_SOURCE + "\nSource1618", vm.createContext(Object.create(null)));
+export const Source = Object.fromEntries(Object.entries(rawSource).map(([k, v]) => [k, typeof v === "function" ? (...a) => {
+  const r = v(...a); return typeof r === "object" && r !== null ? copy(r) : r;
+} : copy(v)]));
