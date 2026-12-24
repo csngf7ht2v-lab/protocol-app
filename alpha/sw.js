@@ -1,10 +1,10 @@
-// Service Worker of the test build PROTOCOL α (2.0.0-alpha.1), folder /alpha/ only.
+// Service Worker of the test build PROTOCOL α (2.0.0-alpha.2), folder /alpha/ only.
 // Its cache names start with 'alpha20-', not 'protocol-': the working version deletes every 'protocol-…' cache
 // when it updates, and this worker deletes only its own 'alpha20-…' caches. No push here: server reminders are
 // off in the test build.
-const C = 'alpha20-2.0.0-alpha.1';
+const C = 'alpha20-2.0.0-alpha.2';
 const OWN = 'alpha20-';
-const VERSION = '2.0.0-alpha.1';
+const VERSION = '2.0.0-alpha.2';
 const shell = new URL('index.html', self.registration.scope).href;
 const fresh = shell + '?release=' + VERSION;
 const ready = html => html.includes('const ALPHA20=') && html.includes("version:'" + VERSION + "'");

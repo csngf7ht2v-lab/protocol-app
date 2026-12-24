@@ -58,7 +58,7 @@ test("два сервис-воркера: каждый управляет сво
   assert.equal(await prod.evaluate(() => navigator.serviceWorker.controller.scriptURL), base + "sw.js", "рабочая страница — рабочим SW");
   const scopes = await prod.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => r.scope).sort());
   assert.deepEqual(scopes, [base, base + "alpha/"]);
-  assert.deepEqual(await caches(prod), ["alpha20-2.0.0-alpha.1", "protocol-1.16.18"]);
+  assert.deepEqual(await caches(prod), ["alpha20-2.0.0-alpha.2", "protocol-1.16.18"]);
   assert.match(await prod.textContent("header"), /1\.16\.18/);
   assert.match(await alpha.textContent("header"), /2\.0 α/);
   await alpha.evaluate(() => { skip1615(); water(500); });
@@ -76,13 +76,13 @@ test("два сервис-воркера: каждый управляет сво
   // a new release of the working version: its worker deletes old protocol-… caches, the α cache stays
   override.set("sw.js", readFileSync(path.join(ROOT, "sw.js"), "utf8").replaceAll("1.16.18", "1.16.99"));
   await prod.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-  await waitCaches(prod, ["alpha20-2.0.0-alpha.1", "protocol-1.16.99"]); // α cache is still there
+  await waitCaches(prod, ["alpha20-2.0.0-alpha.2", "protocol-1.16.99"]); // α cache is still there
   // a new release of α: it deletes only its own old cache
-  const html = readFileSync(path.join(ROOT, "alpha/index.html"), "utf8").replaceAll("2.0.0-alpha.1", "2.0.0-alpha.2");
+  const html = readFileSync(path.join(ROOT, "alpha/index.html"), "utf8").replaceAll("2.0.0-alpha.2", "2.0.0-alpha.3");
   override.set("alpha/index.html", html);
-  override.set("alpha/sw.js", readFileSync(path.join(ROOT, "alpha/sw.js"), "utf8").replaceAll("2.0.0-alpha.1", "2.0.0-alpha.2"));
+  override.set("alpha/sw.js", readFileSync(path.join(ROOT, "alpha/sw.js"), "utf8").replaceAll("2.0.0-alpha.2", "2.0.0-alpha.3"));
   await alpha.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-  await waitCaches(alpha, ["alpha20-2.0.0-alpha.2", "protocol-1.16.99"]);
+  await waitCaches(alpha, ["alpha20-2.0.0-alpha.3", "protocol-1.16.99"]);
   // data of both versions survived both updates unchanged
   assert.deepEqual(await data(prod), before);
   assert.ok(Object.keys(before).filter(k => !k.startsWith("protocol-")).every(k => k.startsWith("alpha20:")));
@@ -90,7 +90,7 @@ test("два сервис-воркера: каждый управляет сво
   assert.equal(before["protocol-v1"].length > 100, true);
   await alpha.reload(); await ready(alpha);
   assert.match(await alpha.textContent("#view"), /Щоденник/);
-  assert.equal(await alpha.evaluate(() => ALPHA20.version), "2.0.0-alpha.2");
+  assert.equal(await alpha.evaluate(() => ALPHA20.version), "2.0.0-alpha.3");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

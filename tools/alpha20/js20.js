@@ -1,4 +1,4 @@
-// ==== DIARY 2.0 (alpha.1): START ====
+// ==== DIARY 2.0 (alpha.2): START ====
 // «Щоденник» of PROTOCOL 2.0: one screen instead of «Головна» and «Харчування», the add-food sheet, the bottom bar
 // and the menu. Display and navigation only: every number comes from the existing functions
 // (totals, goalsOn1615, balance1617, sum16 → Calc1614), every action calls the existing handler.
@@ -34,7 +34,13 @@ const I20={
   user:'<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.5-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-1-2 3.5 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.5 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.5z"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-  drop:'<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>'
+  drop:'<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>',
+  repeat:'<path d="M4.5 10a7.5 7.5 0 0 1 13-3.6L20 9M20 4.5V9h-4.5M19.5 14a7.5 7.5 0 0 1-13 3.6L4 15M4 19.5V15h4.5"/>',
+  sum:'<path d="M17.5 5H6.5l6 7-6 7h11"/>',
+  check:'<path d="M5.5 12.5l4 4 9-9"/>',
+  go:'<path d="M9.5 6l6 6-6 6"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
+  flask:'<path d="M9.5 3.5h5M10.5 3.5v5.2L5 18.2a1.6 1.6 0 0 0 1.4 2.3h11.2a1.6 1.6 0 0 0 1.4-2.3l-5.5-9.5V3.5M7.6 14h8.8"/>'
 };
 const MIC20='<svg class="svg20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',STOP20='<svg class="svg20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>';
 const ic20=(name,cls='')=>'<svg class="svg20'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+I20[name]+'</svg>';
@@ -87,7 +93,7 @@ function energy20(t,g,b){
       '<div class="bar20" role="progressbar" aria-label="'+label+'" aria-valuemin="0" aria-valuemax="'+fmt(gv)+'" aria-valuenow="'+fmt(v)+'"><i data-w20="'+key+'" data-to="'+w.toFixed(2)+'" style="width:'+from20('w'+key,0)+'%"></i></div>'+
       (b.state==='empty'?'':smallCap1617(b[key],'г').replace(/ г</,'\u00a0г<'))+'</div>';
   };
-  return '<section class="energy20'+(over?' over20':'')+'" aria-labelledby="eTitle20"><div class="eTop20"><span class="eyebrow20" id="eTitle20">Денна енергія</span>'+pill+'</div>'+
+  return '<section class="energy20'+(over?' over20':'')+'" aria-labelledby="eTitle20"><div class="eTop20"><span class="eyebrow20" id="eTitle20">Денна енергія</span>'+pill+hint1617().replace('<summary>Що це?</summary>','<summary title="Що це?">'+ic20('info')+'<span class="sr20">Що це?</span></summary>')+'</div>'+
     '<div class="ring20"><svg viewBox="0 0 260 260" aria-hidden="true" focusable="false"><defs>'+
       '<linearGradient id="g20" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+(over?'#FFD99A':'#DEFF7A')+'"/><stop offset="1" stop-color="'+(over?'#E39A3B':'#86B82B')+'"/></linearGradient>'+
       '<filter id="bl20" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter></defs>'+TICKS20+
@@ -97,7 +103,7 @@ function energy20(t,g,b){
       '<circle class="arc20" cx="130" cy="130" r="'+R20+'" fill="none" stroke="url(#g20)" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C20.toFixed(2)+'" style="stroke-dashoffset:'+from20('ring',C20)+'" data-ring20="'+off.toFixed(2)+'"/></g></svg>'+
       '<div class="ringIn20"><small>Спожито</small><b class="kcal20" data-n20="k" data-v="'+t.k+'" aria-hidden="true">'+big20(from20('k',0))+'</b><span>'+(goal>0?'із <b>'+big20(goal)+'</b> ккал':'ккал')+'</span>'+
       '<span class="sr20">Спожито '+fmt(t.k)+' ккал'+(goal>0?' із '+fmt(goal)+', '+pct+'% норми':'')+'</span></div></div>'+line+
-    '<div class="macros20">'+mac('mP20','Білки','p',t.p,n(g.p))+mac('mF20','Жири','f',t.f,n(g.f))+mac('mC20','Вуглеводи','c',t.c,n(g.c))+'</div>'+maintLine1617(b)+hint1617()+'</section>';
+    '<div class="macros20">'+mac('mP20','Білки','p',t.p,n(g.p))+mac('mF20','Жири','f',t.f,n(g.f))+mac('mC20','Вуглеводи','c',t.c,n(g.c))+'</div>'+maintLine1617(b)+'</section>';
 }
 // Runs after each render: moves the ring, bars and numbers from the values shown before to the new ones.
 // Nothing moves when the values did not change; with reduced motion the new values are set at once.
@@ -184,9 +190,7 @@ function diary20(){
   const d=day(),g=goalsOn1615(date),t=totals(),b=balance1617(date);
   return '<div class="dh20"><div><h2>Щоденник</h2><label class="dateLine20"><span>'+longDate20(date)+'</span><input type="date" id="cal20" value="'+date+'" aria-label="Обрати дату в календарі" onchange="changeDate(this.value)"></label></div>'+
     '<button type="button" class="today20" onclick="changeDate(today())"'+(date===today()?' aria-current="date"':'')+'>'+ic20('cal')+'Сьогодні</button></div>'+
-    week20View()+energy20(t,g,b)+meals20(d.food)+summary16()+copyPanel16()+
-    '<section><h3>Водний баланс</h3>'+bar('Вода',d.water,g.w,'мл')+'<div class="row"><button onclick="water(-250)">−250</button><button class="primary" onclick="water(250)">+250 мл</button><button onclick="water(500)">+500 мл</button></div></section>'+
-    '<section><h3>Добавки</h3>'+suppList()+'<button class="wide" onclick="setTab(2)">Керувати добавками</button></section>';
+    week20View()+energy20(t,g,b)+meals20(d.food)+water20(d,g)+supp20()+summary20()+repeat20();
 }
 function copyIntro20(){
   return '<section class="copyIntro20"><h3>Тестова версія α</h3><p class="muted">Дані цієї версії зберігаються окремо від робочої. Можна почати з нуля або скопіювати свої дані — робоча версія при цьому не зміниться.</p>'+
@@ -198,9 +202,8 @@ const NAV20=[[0,'diary','Щоденник'],[6,'calc','Калькулятор К
 function nav20(){
   return NAV20.map(([i,icon,label])=>{
     const active=i==='progress'?tab===3&&cabinetPage163==='progress':i===tab&&!(i===3&&cabinetPage163==='progress');
-    const go=i==='progress'?'setTab(3);openCabinet163(\'progress\')':'setTab('+i+')';
-    return '<button type="button" class="'+(active?'active':'')+'"'+(active?' aria-current="page"':'')+' onclick="'+go+'">'+ic20(icon)+'<span>'+label+'</span>'+(active?'<em>Активний</em>':'')+'</button>';
-  }).join('');
+    return '<button type="button" class="nav20'+(active?' active':'')+'"'+(active?' aria-current="page"':'')+' data-go="'+i+'" onclick="navPick20(this)">'+ic20(icon)+'<span>'+label+'</span></button>';
+  }).join('')+'<i class="navInd20" aria-hidden="true"></i>';
 }
 
 // ---- Add food: the sheet, the meal it adds to, and the real flows behind each card
@@ -321,5 +324,127 @@ function copyProd20(){
   alert('Дані скопійовано. Робоча версія не змінилася.');
 }
 
-function after20(){applyMeal20();if(tab===0){bindWeek20();animate20()}lastDate20=date;dockSync20()}
-// ==== DIARY 2.0 (alpha.1): END ====
+// ---- Water: glass card, SVG level with one wave pass when the amount changes. Logic: water(v) and g.w as before.
+const WH20=96;
+function water20(d,g){
+  const goal=n(g.w),v=n(d.water),frac=goal>0?Math.min(1,v/goal):(v>0?1:0),pct=goal>0?Math.round(v/goal*100):0,y=(WH20*(1-frac)).toFixed(1);
+  const from=from20('water',WH20),moved=Math.abs(from-Number(y))>.05&&'water' in last20;
+  return '<section class="card20 water20" aria-labelledby="wTitle20"><div class="cardHead20"><span class="ci20 ciW20">'+ic20('drop')+'</span><h3 id="wTitle20">Водний баланс</h3>'+
+    (goal>0?'<span class="wPct20">'+pct+'%</span>':'')+'</div>'+
+    '<div class="wBody20"><svg class="glass20" viewBox="0 0 80 104" aria-hidden="true" focusable="false"><defs><clipPath id="wc20"><path d="M10 6h60l-6 88a6 6 0 0 1-6 5.5H22a6 6 0 0 1-6-5.5z"/></clipPath>'+
+      '<linearGradient id="wg20" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ADCFF"/><stop offset="1" stop-color="#2F9FE0"/></linearGradient></defs>'+
+      '<g clip-path="url(#wc20)"><rect x="0" y="0" width="80" height="104" fill="rgba(89,200,255,.06)"/>'+
+      '<g class="lvl20" data-lv20="'+y+'" style="transform:translateY('+from+'px)"><g class="wave20w'+(moved?' go20':'')+'"><path d="M-80 6q10-6 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0V112H-80z" fill="url(#wg20)" opacity=".9"/>'+
+      '<path d="M-80 9q10-5 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0V112H-80z" fill="#59C8FF" opacity=".35"/></g></g></g>'+
+      '<path d="M10 6h60l-6 88a6 6 0 0 1-6 5.5H22a6 6 0 0 1-6-5.5z" fill="none" stroke="rgba(89,200,255,.55)" stroke-width="1.6"/><path d="M17 14l3.5 66" stroke="rgba(255,255,255,.22)" stroke-width="2.5" stroke-linecap="round"/></svg>'+
+    '<div class="wNum20"><b>'+big20(v)+'</b><span>'+(goal>0?'із '+big20(goal)+' мл':'мл · ціль не задано')+'</span>'+
+      '<div class="wBar20" role="progressbar" aria-label="Вода" aria-valuemin="0" aria-valuemax="'+fmt(goal)+'" aria-valuenow="'+fmt(v)+'"><i style="width:'+(frac*100).toFixed(1)+'%"></i></div>'+
+      '<small>'+(goal>0?(v>=goal?'Норму води виконано':'Залишилось '+big20(goal-v)+' мл'):'Задай ціль у «Щоденних цілях»')+'</small></div></div>'+
+    '<div class="wBtns20"><button type="button" onclick="water(-250)" aria-label="Мінус 250 мл">−250 мл</button><button type="button" class="wAdd20" onclick="water(250)">+250 мл</button><button type="button" class="wAdd20" onclick="water(500)">+500 мл</button></div></section>';
+}
+// Moves the level from the value shown before (no animation without a change; no loop).
+function level20(){
+  const el=document.querySelector('[data-lv20]');if(!el)return;
+  void el.getBoundingClientRect();
+  const to=Number(el.dataset.lv20);el.style.transform='translateY('+to+'px)';last20.water=to;
+  document.querySelectorAll('[data-s20]').forEach(a=>{a.style.strokeDashoffset=a.dataset.s20});
+}
+
+// ---- Supplements: progress ring, the next one, animated tick. Logic: scheduled(), due(), toggleSupp() as before.
+let ticked20=null;
+function supp20(){
+  const list=state.supp.filter(x=>scheduled(x,date)).sort((a,b)=>a.time.localeCompare(b.time)),done=day().done;
+  const head='<div class="cardHead20"><span class="ci20 ciS20">'+ic20('pill')+'</span><h3 id="sTitle20">Добавки</h3>';
+  if(!list.length)return '<section class="card20 supp20 empty20" aria-labelledby="sTitle20">'+head+'</div>'+
+    '<p class="muted">'+(state.supp.length?'На цей день добавок за графіком немає.':'Тут з’являться твої добавки та час приймання.')+'</p>'+
+    '<button type="button" class="go20b" onclick="setTab(2)">'+ic20('plus')+'<span>'+(state.supp.length?'Відкрити «Добавки»':'Додати першу добавку')+'</span></button></section>';
+  const k=list.filter(x=>done.includes(x.id)).length,all=list.length,frac=k/all,C=2*Math.PI*22,next=list.find(x=>!done.includes(x.id));
+  const nextLine=!next?'<span class="sAll20">Усі добавки прийнято</span>':
+    '<span'+(due(next)?' class="sDue20"':'')+'>Найближча: <b>'+esc(next.name)+'</b> о '+esc(next.time)+'</span>';
+  const from=from20('supp',0);last20.supp=frac;
+  const rows=list.map(x=>{const on=done.includes(x.id);
+    return '<div class="sRow20'+(on?' on20':'')+'"><div class="sTx20"><b>'+esc(x.name)+'</b><small>'+esc(x.time)+(x.dose?' · '+esc(x.dose):'')+'</small><div class="overdue" data-due="'+esc(x.id)+'">'+(due(x)?'Час приймання настав':'')+'</div></div>'+
+      '<button type="button" class="tick20'+(on&&ticked20===x.id?' just20':'')+'" role="checkbox" aria-checked="'+on+'" aria-label="Позначити приймання: '+esc(x.name)+'" onclick="tickSupp20(\''+esc(x.id)+'\')">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12.5l4 4 9-9"/></svg></button></div>'}).join('');
+  ticked20=null;
+  return '<section class="card20 supp20" aria-labelledby="sTitle20">'+head+'<button type="button" class="more20" onclick="setTab(2)">Усі<span class="sr20"> добавки</span>'+ic20('go')+'</button></div>'+
+    '<div class="sTop20"><svg class="sRing20" viewBox="0 0 56 56" aria-hidden="true" focusable="false"><circle cx="28" cy="28" r="22" fill="none" stroke="var(--track20)" stroke-width="6"/>'+
+    '<circle class="sArc20" cx="28" cy="28" r="22" fill="none" stroke="var(--lime20)" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+C.toFixed(2)+'" transform="rotate(-90 28 28)" style="stroke-dashoffset:'+(C*(1-from)).toFixed(2)+'" data-s20="'+(C*(1-frac)).toFixed(2)+'"/></svg>'+
+    '<div class="sSum20"><b>'+k+' з '+all+'</b><small>'+(date===today()?'прийнято сьогодні':'прийнято за день')+'</small>'+nextLine+'</div></div>'+
+    '<div class="sList20">'+rows+'</div></section>';
+}
+function tickSupp20(id){if(!day().done.includes(id))ticked20=id;toggleSupp(id)}
+
+// ---- «Підсумок дня» and «Повторити прийом їжі»: the content of 1.16.18 (summary16, copyPanel16) in folding cards.
+let repeatOpen20=false;
+function fold20(key,btn){
+  const card=btn.closest('.card20'),open=!card.classList.contains('open20');
+  if(key==='sum')summaryOpen=open;else repeatOpen20=open;
+  card.classList.toggle('open20',open);btn.setAttribute('aria-expanded',String(open));
+  const body=card.querySelector('.fold20 > div > div');if(open)body.removeAttribute('inert');else body.setAttribute('inert','');
+}
+function foldHead20(key,icon,title,sub,open,id){
+  return '<button type="button" class="foldHead20" aria-expanded="'+open+'" aria-controls="'+id+'" onclick="fold20(\''+key+'\',this)"><span class="ci20">'+ic20(icon)+'</span>'+
+    '<span class="fT20"><b>'+title+'</b><small>'+sub+'</small></span>'+ic20('chev','chev20')+'</button>';
+}
+function summary20(){
+  const items=day().food,t=sum16(items),open=summaryOpen;
+  const meals=[...new Set([...meals16,...items.map(x=>x.meal||'Інше')])].map(m=>{const list=items.filter(x=>(x.meal||'Інше')===m),a=sum16(list);
+    return '<div class="sumMeal20"><div class="row20"><b>'+esc(mealName20(m))+'</b><span>'+big20(a.k)+' ккал</span></div><small>'+macros16(a)+' · '+weight16(a)+'</small>'+
+      list.map(x=>'<div class="muted">'+esc(x.name)+' · '+qty(x)+macros16(x)+'</div>').join('')+'</div>'}).join('');
+  return '<section class="card20 fold20c sumBox20'+(open?' open20':'')+'">'+foldHead20('sum','sum','Підсумок дня',big20(t.k)+' ккал · записів: '+items.length,open,'sumBody20')+
+    '<div class="fold20"><div><div id="sumBody20"'+(open?'':' inert')+'><p class="muted">'+longDate20(date)+'</p><div class="big">'+fmt(t.k)+' ккал</div>'+ai1618(items)+'<p>'+macros16(t)+'</p>'+compact1617(balance1617(date),false)+
+    '<p>Кількість: '+weight16(t)+' · Записів: '+items.length+'</p>'+meals+'</div></div></div></section>';
+}
+function repeat20(){
+  const dates=Object.keys(state.days).filter(k=>k<date&&state.days[k].food?.length).sort().reverse();if(!dates.includes(copyDate))copyDate=dates[0]||'';
+  const open=repeatOpen20,cnt=dates.length?state.days[copyDate].food.filter(x=>x.meal===copyMeal).length:0;
+  const body=dates.length?'<label>Дата<select onchange="copyDate=this.value;render()">'+dates.map(k=>'<option value="'+esc(k)+'"'+(k===copyDate?' selected':'')+'>'+esc(longDate20(k))+'</option>').join('')+'</select></label>'+
+    '<label>Прийом їжі<select onchange="copyMeal=this.value;render()">'+meals16.map(m=>'<option value="'+m+'"'+(m===copyMeal?' selected':'')+'>'+mealName20(m)+'</option>').join('')+'</select></label>'+
+    '<p class="muted">Записів: '+cnt+'</p><button type="button" class="wide" onclick="copyFood16()">'+ic20('repeat')+'<span>Копіювати до обраного дня</span></button>':'<p class="muted">Немає попередніх записів.</p>';
+  return '<section class="card20 fold20c copy16 rep20'+(open?' open20':'')+'">'+foldHead20('rep','repeat','Повторити прийом їжі',dates.length?'Скопіювати з попереднього дня':'Немає попередніх записів',open,'repBody20')+
+    '<div class="fold20"><div><div id="repBody20"'+(open?'':' inert')+'>'+body+'</div></div></div></section>';
+}
+
+// ---- Menu head: avatar, name (only if the profile has one), current goal, «Особистий кабінет».
+function menuHead20(){
+  const p=state.profile&&typeof state.profile==='object'?state.profile:null,name=typeof p?.name==='string'?p.name.trim():'';
+  const ini=name?name.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase():'',g=goalsOn1615(today());
+  const goal=[p&&GOAL_NAMES1615[p.goal]?'Ціль: '+GOAL_NAMES1615[p.goal]:'',n(g.k)>0?big20(g.k)+' ккал на день':''].filter(Boolean).join(' · ')||'Ціль не задано';
+  return '<span class="av20" aria-hidden="true">'+(ini?esc(ini):ic20('user'))+'</span><div class="mhTx20"><b>'+(name?esc(name):'Мій профіль')+'</b><small>'+esc(goal)+'</small></div>'+
+    '<button type="button" class="mhGo20" onclick="setTab(3)">'+ic20('user')+'<span>Особистий кабінет</span>'+ic20('go')+'</button>';
+}
+// The lime card slides to the item, then the section opens (a new tap replaces the pending one).
+let pick20=0;
+function navInd20(btn,anim){
+  const nav=$('nav'),ind=nav?.querySelector('.navInd20');btn=btn||nav?.querySelector('.nav20.active');if(!ind)return;
+  if(!btn){ind.style.opacity='0';return}
+  if(!anim)ind.style.transition='none';
+  ind.style.opacity='1';ind.style.transform='translateY('+btn.offsetTop+'px)';ind.style.height=btn.offsetHeight+'px';
+  if(!anim){void ind.offsetHeight;ind.style.transition=''}
+}
+function navPick20(btn){
+  clearTimeout(pick20);const go=btn.dataset.go,run=()=>{if(go==='progress'){setTab(3);openCabinet163('progress')}else setTab(Number(go))};
+  document.querySelectorAll('#nav .nav20').forEach(b=>b.classList.toggle('active',b===btn));navInd20(btn,true);
+  if(reduce20())return run();
+  pick20=setTimeout(run,170);
+}
+
+// ---- Screen transitions: content fades in with a 10 px shift; back to the previous screen plays it the other way
+// and restores the scroll position. Never blocks taps; nothing moves with reduced motion.
+let key20=null,hist20=[],ys20={},restore20=null;
+addEventListener('scroll',()=>{if(key20)ys20[key20]=scrollY},{passive:true});
+function screen20(){
+  const key=tab+(tab===3?':'+cabinetPage163:'');if(key===key20)return;
+  const prev=key20;key20=key;if(prev===null)return;
+  let back=false;
+  if(hist20.length&&hist20[hist20.length-1]===key){hist20.pop();back=true;restore20=ys20[key]||0}
+  else{hist20.push(prev);if(hist20.length>20)hist20.shift();restore20=0;ys20[key]=0}
+  const v=$('view');v.classList.remove('in20','back20');
+  if(reduce20())return;
+  void v.offsetWidth;v.classList.add(back?'back20':'in20');
+}
+function scroll20(){const y=restore20||0;restore20=null;window.scrollTo(0,y)}
+
+function after20(){applyMeal20();if(tab===0){bindWeek20();animate20();level20()}lastDate20=date;dockSync20();screen20()}
+// ==== DIARY 2.0 (alpha.2): END ====

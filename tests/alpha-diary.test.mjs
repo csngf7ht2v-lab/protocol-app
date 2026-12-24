@@ -1,4 +1,4 @@
-// PROTOCOL α (2.0.0-alpha.1): «Щоденник» (instead of «Головна» and «Харчування»), the 7-day strip, «ДЕННА ЕНЕРГІЯ»,
+// PROTOCOL α (2.0.0-alpha.2): «Щоденник» (instead of «Головна» and «Харчування»), the 7-day strip, «ДЕННА ЕНЕРГІЯ»,
 // meal cards, the bottom bar, the add-food sheet and the menu. Numbers must be those of the existing functions,
 // every action must reach the existing handler. AI is never called (no network in tests). Synthetic data only.
 import { test, before, after } from "node:test";
@@ -277,6 +277,7 @@ test("нижняя панель: только в «Щоденнику», пря�
   assert.equal(await hidden(), true, "меню");
   await a.page.evaluate(() => menu17(false));
   assert.equal(await hidden(), false);
+  await a.page.click(".rep20 .foldHead20"); // alpha.2: «Повторити прийом їжі» opens on tap
   await a.page.focus(".copy16 select, #view select");
   assert.equal(await hidden(), true, "поле ввода в фокусе");
   await a.page.evaluate(() => document.activeElement.blur());
