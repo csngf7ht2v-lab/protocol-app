@@ -58,7 +58,7 @@ test("два сервис-воркера: каждый управляет сво
   assert.equal(await prod.evaluate(() => navigator.serviceWorker.controller.scriptURL), base + "sw.js", "рабочая страница — рабочим SW");
   const scopes = await prod.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => r.scope).sort());
   assert.deepEqual(scopes, [base, base + "alpha/"]);
-  assert.deepEqual(await caches(prod), ["alpha20-2.0.0-alpha.2", "protocol-1.16.18"]);
+  assert.deepEqual(await caches(prod), ["alpha20-2.0.0-alpha.3", "protocol-1.16.18"]);
   assert.match(await prod.textContent("header"), /1\.16\.18/);
   assert.match(await alpha.textContent("header"), /2\.0 α/);
   await alpha.evaluate(() => { skip1615(); water(500); });
@@ -76,21 +76,91 @@ test("два сервис-воркера: каждый управляет сво
   // a new release of the working version: its worker deletes old protocol-… caches, the α cache stays
   override.set("sw.js", readFileSync(path.join(ROOT, "sw.js"), "utf8").replaceAll("1.16.18", "1.16.99"));
   await prod.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-  await waitCaches(prod, ["alpha20-2.0.0-alpha.2", "protocol-1.16.99"]); // α cache is still there
-  // a new release of α: it deletes only its own old cache
-  const html = readFileSync(path.join(ROOT, "alpha/index.html"), "utf8").replaceAll("2.0.0-alpha.2", "2.0.0-alpha.3");
-  override.set("alpha/index.html", html);
-  override.set("alpha/sw.js", readFileSync(path.join(ROOT, "alpha/sw.js"), "utf8").replaceAll("2.0.0-alpha.2", "2.0.0-alpha.3"));
-  await alpha.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-  await waitCaches(alpha, ["alpha20-2.0.0-alpha.3", "protocol-1.16.99"]);
+  await waitCaches(prod, ["alpha20-2.0.0-alpha.3", "protocol-1.16.99"]); // α cache is still there
+  // a new release of α: downloaded in the background, waits; the page offers it, «Оновити» installs it
+  next("2.0.0-alpha.4");
+  await alpha.bringToFront(); // returning to the page may start the check by itself; the manual button has its own test below
+  await alpha.evaluate(() => { setTab(4); swLast21 = 0; return checkUpd21(); });
+  await alpha.waitForSelector("#upd21.in20");
+  assert.match(await alpha.textContent("#upd21"), /Доступна нова версія.*2\.0\.0-alpha\.4/s);
+  assert.equal(await alpha.evaluate(() => ALPHA20.version), "2.0.0-alpha.3", "без «Оновити» страница не меняется");
+  assert.match(await alpha.textContent("#view"), /Доступна нова версія 2\.0\.0-alpha\.4/);
+  await Promise.all([alpha.waitForEvent("load"), alpha.click("#upd21 .primary")]);
+  await alpha.waitForFunction(() => typeof ALPHA20 !== "undefined" && ALPHA20.version === "2.0.0-alpha.4" && document.getElementById("view")?.children.length > 0);
+  await waitCaches(alpha, ["alpha20-2.0.0-alpha.4", "protocol-1.16.99"]);
   // data of both versions survived both updates unchanged
   assert.deepEqual(await data(prod), before);
   assert.ok(Object.keys(before).filter(k => !k.startsWith("protocol-")).every(k => k.startsWith("alpha20:")));
   assert.ok(Object.values(JSON.parse(before["alpha20:protocol-v1"]).days).some(d => d.water === 500), "вода, добавленная в alpha");
   assert.equal(before["protocol-v1"].length > 100, true);
-  await alpha.reload(); await ready(alpha);
-  assert.match(await alpha.textContent("#view"), /Щоденник/);
-  assert.equal(await alpha.evaluate(() => ALPHA20.version), "2.0.0-alpha.3");
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// The next release of α on the server.
+function next(v) {
+  for (const f of ["index.html", "sw.js"]) override.set("alpha/" + f, readFileSync(path.join(ROOT, "alpha", f), "utf8").replaceAll("'2.0.0-alpha.3'", `'${v}'`).replaceAll("'alpha20-2.0.0-alpha.3'", `'alpha20-${v}'`));
+}
+async function openAlpha(ctx) {
+  const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(String(e)));
+  await p.goto(base + "alpha/"); await ready(p); await controlled(p); return p;
+}
+
+test("обновление: заполненная форма не пропадает без согласия; «Скасувати» оставляет страницу, «Оновити» — новая версия, данные целы", async () => {
+  override.clear();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await openAlpha(ctx);
+  await p.evaluate(() => { skip1615(); water(750); setTab(6); chooseCalc19("manual"); });
+  await p.fill("#food [name=name]", "Недописаний запис");
+  next("2.0.0-alpha.4");
+  // return from the background checks by itself
+  await p.evaluate(() => { swLast21 = 0; document.dispatchEvent(new Event("visibilitychange")); });
+  await p.waitForSelector("#upd21.in20");
+  assert.equal(await p.inputValue("#food [name=name]"), "Недописаний запис");
+  await p.click("#upd21 .primary");
+  assert.match(await p.textContent(".dlgWrap21"), /незбережені зміни/);
+  await p.click(".dlgWrap21 [data-no]"); await p.waitForTimeout(400);
+  assert.equal(await p.inputValue("#food [name=name]"), "Недописаний запис", "отказ — форма на месте");
+  assert.equal(await p.evaluate(() => ALPHA20.version), "2.0.0-alpha.3");
+  await p.click("#upd21 .primary"); await p.click(".dlgWrap21 .primary");
+  await p.waitForFunction(() => typeof ALPHA20 !== "undefined" && ALPHA20.version === "2.0.0-alpha.4" && document.getElementById("view")?.children.length > 0);
+  assert.equal(await p.evaluate(() => day().water), 750);
+  await waitCaches(p, ["alpha20-2.0.0-alpha.4"]);
+  // offline: opens from the cache; a manual check says so
+  await ctx.setOffline(true); await p.reload(); await ready(p);
+  await p.evaluate(() => { setTab(4); }); await p.click('button:has-text("Перевірити оновлення")');
+  await p.waitForFunction(() => /Потрібен інтернет/.test(document.getElementById("updTx21").textContent));
+  assert.deepEqual(p.errs, []);
+  await ctx.close();
+});
+
+test("последняя версия: ручная проверка сообщает об этом; «Пізніше» скрывает предложение, при запуске оно появляется снова", async () => {
+  override.clear();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), p = await openAlpha(ctx);
+  await p.evaluate(() => { skip1615(); setTab(4); });
+  await p.click('button:has-text("Перевірити оновлення")');
+  await p.waitForFunction(() => /остання версія/.test(document.getElementById("updTx21").textContent));
+  next("2.0.0-alpha.4");
+  await p.click('button:has-text("Перевірити оновлення")'); await p.waitForSelector("#upd21.in20");
+  await p.click('#upd21 [aria-label="Пізніше"]');
+  await p.waitForSelector("#upd21:not(.in20)", { state: "attached" });
+  await p.reload(); await ready(p); await p.waitForSelector("#upd21.in20");
+  assert.deepEqual(p.errs, []);
+  await ctx.close();
+});
+
+test("переход alpha.2 → alpha.3: в alpha.2 нет «Оновити», поэтому новая версия ставится сразу, данные целы", async () => {
+  override.clear();
+  const v2 = readFileSync(path.join(ROOT, "tests/fixtures/alpha2-sw.js"), "utf8");
+  override.set("alpha/sw.js", v2);
+  override.set("alpha/index.html", readFileSync(path.join(ROOT, "alpha/index.html"), "utf8").replaceAll("'2.0.0-alpha.3'", "'2.0.0-alpha.2'"));
+  const ctx = await browser.newContext(), p = await openAlpha(ctx);
+  await p.evaluate(() => { skip1615(); water(250); });
+  await waitCaches(p, ["alpha20-2.0.0-alpha.2"]);
+  override.clear();
+  await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+  await waitCaches(p, ["alpha20-2.0.0-alpha.3"]);
+  await p.reload(); await ready(p);
+  assert.equal(await p.evaluate(() => ALPHA20.version), "2.0.0-alpha.3");
+  assert.equal(await p.evaluate(() => day().water), 250);
   await ctx.close();
 });

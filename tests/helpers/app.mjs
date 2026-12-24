@@ -24,8 +24,11 @@ export const PUSH = "https://protocol-push.ralliane1701.workers.dev";
 // app: "alpha" opens the test build alpha/index.html at …/protocol-app/alpha/; seed then goes to its own key
 // (ALPHA_NS + "protocol-v1"), and extraStorage keys are written as given (e.g. the working version's "protocol-v1").
 // viewport, reducedMotion: browser window size and the "reduce motion" setting.
+// robot (alpha only): α asks with its own dialogs instead of confirm()/alert()/prompt(). Like the browser dialogs of the
+// working version, they are written to `dialogs` and answered: confirm by `confirm`, prompt by `answer` (typed, then «OK»).
+// robot: false leaves them open, for tests and screenshots of the dialogs themselves. Messages (toasts) are written always.
 export const ALPHA_NS = "alpha20:";
-export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push, scale = 1, app, viewport = { width: 390, height: 844 }, reducedMotion } = {}) {
+export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push, scale = 1, app, viewport = { width: 390, height: 844 }, reducedMotion, robot = true, answer = "" } = {}) {
   const alpha = app === "alpha", dataKey = (alpha ? ALPHA_NS : "") + "protocol-v1";
   const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport, deviceScaleFactor: scale, ...(reducedMotion ? { reducedMotion } : {}) });
   const requests = [];
@@ -70,6 +73,24 @@ export async function openApp(browser, { seed, query = "", html, worker, failPre
   const errors = [], dialogs = [];
   page.on("pageerror", e => errors.push(String(e)));
   page.on("dialog", d => { dialogs.push(d.type() + ": " + d.message()); d.type() === "confirm" ? (confirm ? d.accept() : d.dismiss()) : d.accept(); });
+  if (alpha) {
+    await page.exposeFunction("__dialog21", t => { dialogs.push(t); });
+    await page.addInitScript(({ robot, confirm, answer }) => {
+      const seen = new WeakSet();
+      const look = () => {
+        for (const t of document.querySelectorAll(".toast20")) if (!seen.has(t)) { seen.add(t); __dialog21("alert: " + t.querySelector(".tTx21").textContent); }
+        for (const d of document.querySelectorAll(".dlgWrap21[data-kind21]")) if (!seen.has(d)) {
+          seen.add(d); __dialog21(d.dataset.kind21 + ": " + [...d.querySelectorAll("h3,p")].map(x => x.textContent).join("\n"));
+          if (!robot) continue;
+          const f = d.querySelector("form"), no = f.querySelector("[data-no]");
+          if (d.dataset.kind21 === "confirm" && !confirm) { no.click(); continue; }
+          if (f.elements.v) f.elements.v.value = answer;
+          f.requestSubmit();
+        }
+      };
+      new MutationObserver(look).observe(document, { childList: true, subtree: true });
+    }, { robot, confirm, answer });
+  }
   page.__dataKey = dataKey;
   await page.goto(SITE + (alpha ? "alpha/" : "") + query);
   await page.waitForFunction(() => document.getElementById("view")?.children.length > 0);

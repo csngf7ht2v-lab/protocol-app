@@ -176,10 +176,10 @@ function updAll20(){
 function toggleMeal20(button){const card=button.closest('.meal20');setMeal20(card,!card.classList.contains('open20'));updAll20()}
 function toggleAll20(){const cards=[...document.querySelectorAll('.meal20')],open=cards.some(c=>!c.classList.contains('open20'));cards.forEach(c=>setMeal20(c,open));updAll20()}
 // Delete: the row fades and collapses, then the existing removeFood runs (for a dish: after the same question as before).
-function del20(button,i,group=false){
+async function del20(button,i,group=false){
   const x=day().food[i],row=button.closest('.entry167');if(!x)return;
-  if(group&&!confirm('Видалити страву разом з усіма її складниками зі щоденника?'))return;
-  const go=()=>{const j=day().food.indexOf(x);if(j>=0)removeFood(j)};
+  if(group&&!await ask20('Видалити страву разом з усіма її складниками зі щоденника?'))return;
+  const at=date,go=()=>{const j=day().food.indexOf(x);if(j<0)return;removeFood(j);undo21('Видалено: '+x.name,()=>act(()=>state.days[at].food.splice(j,0,x)))};
   if(reduce20()||!row)return go();
   row.style.height=row.offsetHeight+'px';void row.offsetHeight;row.classList.add('out20');row.style.height='0px';
   setTimeout(go,280);
@@ -208,7 +208,7 @@ function nav20(){
 
 // ---- Add food: the sheet, the meal it adds to, and the real flows behind each card
 function guessMeal20(){const h=new Date().getHours();return h>=4&&h<11?'Сніданок':h>=11&&h<16?'Обід':h>=16&&h<21?'Вечеря':'Перекус'}
-function ways20(){
+function wayList20(){
   const fav=(state.favorites||[]).length,rec=recent13().length;
   return [
     ['photoDish','camera','Фото страви','Оцінка ШІ за фото порції'],
@@ -222,7 +222,10 @@ function ways20(){
     ['recipes','book','Рецепти','Додати страву з рецепта'],
     ['text','text','Текстовий опис страви','Напиши, що з’їв, — ШІ оцінить'],
     ...(rec?[['recent','clock','Нещодавні','Повторити недавній продукт']]:[])
-  ].map(([id,icon,title,sub],k)=>'<button type="button" class="way20'+(k===0?' hot20':'')+'" data-way="'+id+'" onclick="way20(\''+id+'\')">'+ic20(icon)+'<b>'+title+'</b><small>'+esc(sub)+'</small></button>').join('');
+  ];
+}
+function ways20(){
+  return wayList20().map(([id,icon,title,sub],k)=>'<button type="button" class="way20'+(k===0?' hot20':'')+'" data-way="'+id+'" onclick="way20(\''+id+'\')">'+ic20(icon)+'<b>'+title+'</b><small>'+esc(sub)+'</small></button>').join('');
 }
 function chips20(){
   return meals16.map(m=>'<button type="button" class="chip20" role="radio" aria-checked="'+(m===sheetMeal20)+'" onclick="pickMeal20(\''+m+'\')">'+mealName20(m)+'</button>').join('');
@@ -259,8 +262,8 @@ function way20(id){
   if(id==='label')return go20('photo');
   if(['barcode','saved','manual','dish'].includes(id)){if(id==='dish')dishMeal=meal;return go20(id)}
   if(id==='recipes')return setTab(5);
-  if(id==='fav'){setTab(7);const h=[...document.querySelectorAll('#view h3')].find(x=>x.textContent==='Обране');h?.closest('section')?.scrollIntoView({block:'start'});return}
-  if(id==='recent'){go20('menu');const r=document.querySelector('.recent13 details');if(r){r.open=true;r.closest('section').scrollIntoView({block:'start'})}}
+  if(id==='fav'){f21='fav';q21='';openP21=null;return setTab(7)}
+  if(id==='recent'){go20('menu');document.querySelector('.recent13')?.scrollIntoView({block:'start'})}
 }
 // The meal picked in the sheet goes into the meal fields of the form that opens (not into an entry being edited).
 function applyMeal20(){
@@ -269,7 +272,7 @@ function applyMeal20(){
   const set=el=>{if(el&&[...el.options].some(o=>(o.value||o.text)===m))el.value=m};
   const form=$('food');if(form&&!form.editTarget)set(form.elements.meal);
   set($('meal15'));
-  document.querySelectorAll('select[name=dishMeal],form[aria-label="Додати з обраного"] select[name=meal]').forEach(set);
+  document.querySelectorAll('select[name=dishMeal]').forEach(set);if($('dishForm'))dishMeal=$('dishForm').elements.dishMeal.value;
 }
 
 // ---- Bottom bar: only on «Щоденник»; hidden while a sheet, the menu or the keyboard is open.
@@ -297,7 +300,7 @@ function wave20(stream,panel){
   if(wave20s){cancelAnimationFrame(wave20s.raf);try{wave20s.ctx?.close()}catch{}wave20s.el.remove();wave20s=null}
   if(!stream||!panel)return;
   const el=document.createElement('div');el.className='wave20';el.setAttribute('aria-hidden','true');
-  el.innerHTML=Array.from({length:24},(_,i)=>'<i style="--n:'+i+'"></i>').join('');panel.prepend(el);
+  el.innerHTML=Array.from({length:24},(_,i)=>'<i style="--n:'+i+'"></i>').join('');(panel.querySelector('.vSlot21')||panel).prepend(el);
   const s={el,ctx:null,raf:0};wave20s=s;
   if(reduce20())return;
   try{
@@ -310,18 +313,18 @@ function wave20(stream,panel){
 }
 
 // ---- Copy from the working version: manual, one way, the working version is only read.
-function copyProd20(){
+async function copyProd20(){
   let raw=null;try{raw=localStorage.getItem(ALPHA20.prodKey)}catch{}
   if(!raw)return alert('У робочій версії на цьому пристрої немає даних. Нічого не скопійовано.');
   let x=null;try{x=JSON.parse(raw)}catch{}
   if(x&&typeof x==='object'&&schemaOf1613(x)>SCHEMA1613)return alert('Дані робочої версії створено новішою версією PROTOCOL. Онови тестову версію. Нічого не скопійовано.');
   const m=x&&typeof x==='object'?migrate1613(x):null;
   if(!m||!cloudValid1612(m))return alert('Не вдалося прочитати дані робочої версії. Нічого не скопійовано.');
-  if(!confirm('Замінити дані тестової версії α копією даних із робочої версії? Робоча версія не зміниться.'))return;
+  if(!await ask20('Замінити дані тестової версії α копією даних із робочої версії? Робоча версія не зміниться.',{ok:'Замінити'}))return;
   state=m;onboarding1615=false;save();
   if(!$('drawer').hidden)menu17(false);
   tab=0;date=today();render();window.scrollTo(0,0);
-  alert('Дані скопійовано. Робоча версія не змінилася.');
+  toast20('Дані скопійовано. Робоча версія не змінилася.','ok');
 }
 
 // ---- Water: glass card, SVG level with one wave pass when the amount changes. Logic: water(v) and g.w as before.

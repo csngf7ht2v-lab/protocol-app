@@ -1,4 +1,4 @@
-// PROTOCOL α (2.0.0-alpha.2): «Щоденник» (instead of «Головна» and «Харчування»), the 7-day strip, «ДЕННА ЕНЕРГІЯ»,
+// PROTOCOL α (2.0.0-alpha.3): «Щоденник» (instead of «Головна» and «Харчування»), the 7-day strip, «ДЕННА ЕНЕРГІЯ»,
 // meal cards, the bottom bar, the add-food sheet and the menu. Numbers must be those of the existing functions,
 // every action must reach the existing handler. AI is never called (no network in tests). Synthetic data only.
 import { test, before, after } from "node:test";
@@ -185,7 +185,7 @@ test("окно «Додати їжу»: выбор приёма пищи и вс
   assert.equal(await a.page.isVisible("#mainVoice161"), true, "голосовой ввод запущен существующей кнопкой микрофона");
   await a.page.evaluate(() => document.querySelector("#mainVoice161 [data-cancel]")?.click());
   await via("recent");
-  assert.equal(await a.page.evaluate(() => document.querySelector(".recent13 details").open), true);
+  assert.ok(await a.page.locator(".recent13 .li21").count() > 0, "«Нещодавні» — список сразу открыт");
   // an entry being edited keeps its own meal
   await a.page.evaluate(() => { setTab(0); pendingMeal20 = "Вечеря"; loadDiary13(0, true); });
   assert.equal(await a.page.inputValue("#food [name=meal]"), "Сніданок");
