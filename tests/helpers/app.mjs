@@ -21,14 +21,20 @@ export const launch = () => chromium.launch();
 // push: fake answers of the main server (PUSH_URL), (method, path, body) => { status, json }; otherwise it is offline.
 export const PUSH = "https://protocol-push.ralliane1701.workers.dev";
 // scale: screen pixel ratio (2 for sharp screenshots a person looks at).
-export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: scale });
+// app: "alpha" opens the test build alpha/index.html at …/protocol-app/alpha/; seed then goes to its own key
+// (ALPHA_NS + "protocol-v1"), and extraStorage keys are written as given (e.g. the working version's "protocol-v1").
+// viewport, reducedMotion: browser window size and the "reduce motion" setting.
+export const ALPHA_NS = "alpha20:";
+export async function openApp(browser, { seed, query = "", html, worker, failPremigrate = false, confirm = true, extraStorage, push, scale = 1, app, viewport = { width: 390, height: 844 }, reducedMotion } = {}) {
+  const alpha = app === "alpha", dataKey = (alpha ? ALPHA_NS : "") + "protocol-v1";
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport, deviceScaleFactor: scale, ...(reducedMotion ? { reducedMotion } : {}) });
   const requests = [];
   await ctx.route("**/*", async route => {
     const req = route.request(), url = req.url();
     requests.push(req.method() + " " + url);
     if (url.startsWith(SITE)) {
-      const file = decodeURIComponent(url.slice(SITE.length).split("?")[0]) || "index.html";
+      let file = decodeURIComponent(url.slice(SITE.length).split("?")[0]) || "index.html";
+      if (file.endsWith("/")) file += "index.html";
       if (file === "index.html" && html) return route.fulfill({ status: 200, contentType: TYPES[".html"], body: html });
       const p = path.join(ROOT, file);
       if (!p.startsWith(ROOT) || !existsSync(p)) return route.fulfill({ status: 404, body: "" });
@@ -46,30 +52,31 @@ export async function openApp(browser, { seed, query = "", html, worker, failPre
     }
     return route.abort("internetdisconnected");
   });
-  await ctx.addInitScript(({ seed, failPremigrate, extraStorage }) => {
+  await ctx.addInitScript(({ seed, failPremigrate, extraStorage, dataKey }) => {
     if (!sessionStorage.getItem("__seeded")) {
       sessionStorage.setItem("__seeded", "1");
-      if (seed !== undefined) localStorage.setItem("protocol-v1", seed);
+      if (seed !== undefined) localStorage.setItem(dataKey, seed);
       for (const [k, v] of Object.entries(extraStorage || {})) localStorage.setItem(k, v);
     }
     if (failPremigrate) {
       const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) {
-        if (String(k).startsWith("protocol-v1-premigrate-")) throw new DOMException("full", "QuotaExceededError");
+        if (String(k).startsWith(dataKey + "-premigrate-")) throw new DOMException("full", "QuotaExceededError");
         return set.call(this, k, v);
       };
     }
-  }, { seed: seed === undefined ? undefined : typeof seed === "string" ? seed : JSON.stringify(seed), failPremigrate, extraStorage });
+  }, { seed: seed === undefined ? undefined : typeof seed === "string" ? seed : JSON.stringify(seed), failPremigrate, extraStorage, dataKey });
   const page = await ctx.newPage();
   const errors = [], dialogs = [];
   page.on("pageerror", e => errors.push(String(e)));
   page.on("dialog", d => { dialogs.push(d.type() + ": " + d.message()); d.type() === "confirm" ? (confirm ? d.accept() : d.dismiss()) : d.accept(); });
-  await page.goto(SITE + query);
+  page.__dataKey = dataKey;
+  await page.goto(SITE + (alpha ? "alpha/" : "") + query);
   await page.waitForFunction(() => document.getElementById("view")?.children.length > 0);
   return { ctx, page, errors, dialogs, requests, close: () => ctx.close() };
 }
 
-export const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem("protocol-v1")));
+export const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), page.__dataKey || "protocol-v1");
 export const storageKeys = page => page.evaluate(() => Object.keys(localStorage).sort());
 // Runs a function inside the page, where all app functions and variables are reachable.
 export const inApp = (page, fn, arg) => page.evaluate(fn, arg);
