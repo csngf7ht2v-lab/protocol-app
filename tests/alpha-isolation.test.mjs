@@ -1,4 +1,4 @@
-// Test build PROTOCOL α (2.0.0-alpha.1, folder alpha/): it must not touch the working version.
+// Test build PROTOCOL α (2.0.0-alpha.2, folder alpha/): it must not touch the working version.
 // Own storage keys, own Service Worker cache and scope, own manifest and icon, no cloud and no server reminders,
 // copying from the working version only by hand and only one way; the calculation is the same code.
 // Synthetic data only.
@@ -44,14 +44,14 @@ test("хранилище: localStorage только через префикс al
 
 test("Service Worker: свой кэш (не protocol-…), удаляет только свои кэши, работает только в папке alpha", () => {
   const name = ALPHA_SW.match(/const C = '([^']+)'/)[1];
-  assert.equal(name, "alpha20-2.0.0-alpha.1");
+  assert.equal(name, "alpha20-2.0.0-alpha.2");
   assert.ok(!name.startsWith("protocol-"), "рабочий SW при обновлении удаляет все кэши protocol-…");
   assert.match(ALPHA_SW, /k\.startsWith\(OWN\) && k !== C/);
   assert.match(ALPHA_SW, /\.startsWith\(self\.registration\.scope\)/, "запросы вне своей папки не перехватываются");
   assert.doesNotMatch(ALPHA_SW, /addEventListener\('push'/, "push-уведомлений нет");
   assert.match(ALPHA_SW, /const ALPHA20=/);
   assert.match(ALPHA_HTML, /serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/'\}\)/);
-  assert.match(ALPHA_HTML, /version:'2\.0\.0-alpha\.1'/);
+  assert.match(ALPHA_HTML, /version:'2\.0\.0-alpha\.2'/);
   assert.doesNotMatch(read("sw.js"), /alpha/i, "рабочий sw.js не изменён");
 });
 
@@ -131,6 +131,7 @@ test("«Скопіювати дані з робочої версії»: толь
   assert.equal(await b.page.evaluate(() => localStorage.getItem("protocol-v1")), prod["protocol-v1"]);
   // the menu has the same button
   await b.page.click("#menuToggle");
+  await b.page.click("#drawer .tools20 summary"); // alpha.2: service functions are in a folding block
   assert.equal(await b.page.isVisible("#drawer .copy20"), true);
   await b.close();
 
