@@ -146,7 +146,7 @@ function pickDate21(el){
   date=el.value||today();$('date').value=date;el.value=date;el.parentNode.querySelector('span').textContent=dateShort21(date);
 }
 function empty21(icon,title,text,btn=''){return '<section class="empty21"><span class="ci20">'+ic20(icon)+'</span><h3>'+title+'</h3><p>'+text+'</p>'+btn+'</section>'}
-const mac21=t=>'<span class="mc21"><i class="mP20"></i>Б '+fmt(t.p)+'<i class="mF20"></i>Ж '+fmt(t.f)+'<i class="mC20"></i>В '+fmt(t.c)+'</span>';
+const mac21=t=>'<span class="mc21"><span><i class="mP20"></i>Б '+fmt(t.p)+'</span> <span><i class="mF20"></i>Ж '+fmt(t.f)+'</span> <span><i class="mC20"></i>В '+fmt(t.c)+'</span></span>';
 
 // ==== Calculator ====
 const CALC21={photo:'Фото етикетки',barcode:'Штрихкод',saved:'База продуктів',manual:'Ручне введення',dish:'Конструктор страв',ingredient:'Інгредієнт'};
@@ -246,6 +246,7 @@ function stage21(id,st){
   clearInterval(stageT21);const b=$(id);if(!b)return;b.hidden=!st;b.closest('section')?.classList.toggle('busy21',!!st);if(!st)return;
   const k=st==='prep'?0:1,t0=Date.now(),sec=b.querySelector('.sec21');b.querySelectorAll('li').forEach((li,i)=>li.className=i<k?'done21':i===k?'now21':'');
   const show=()=>sec.textContent=Math.round((Date.now()-t0)/1000)+' с';show();stageT21=setInterval(show,1000);
+  const top=(b.closest('section')||b).getBoundingClientRect().top;if(top<70||b.getBoundingClientRect().bottom>innerHeight)window.scrollTo({top:Math.max(0,scrollY+top-84),behavior:reduce20()?'auto':'smooth'});
 }
 
 // ---- Photo, text or voice of a dish. The same fields and ids as before: bindPlate15 works with them.
@@ -259,7 +260,7 @@ function photoPanel15(){
   const talk=(ta,id,label)=>'<div class="talk16">'+ta+'<button type="button" class="mic21" aria-label="'+label+'" data-mic16="'+id+'">'+MIC20+'</button>';
   return head21('Фото або опис страви',{back:["chooseCalc19('menu')",'Способи додавання'],date:true})+
     '<div id="photo15"><form id="scan15" class="form21"><section class="fs21 cap21"><label class="drop21" id="drop15">'+ic20('camera')+'<b>Фото всієї порції</b><small>За бажанням · можна лише описати страву</small><span class="dropBtn21">'+ic20('image')+'Зробити або обрати фото</span><input id="main15" type="file" accept="image/*" aria-label="Фото всієї порції"></label>'+
-      '<div class="shot20"><img hidden id="pic15" alt="Основне фото"><span class="cor21"></span></div><button type="button" id="clear16" class="ib21 wide" hidden>'+ic20('trash')+'<span>Прибрати фото</span></button></section>'+
+      '<div class="shot20"><img hidden id="pic15" alt="Основне фото"><span class="cor21"></span></div>'+stageBox21('an15',['Дані підготовлено','ШІ оцінює страву','Результат'])+'<button type="button" id="clear16" class="ib21 wide" hidden>'+ic20('trash')+'<span>Прибрати фото</span></button></section>'+
       '<section class="fs21"><label for="text15" class="lb21">Розкажи про свою страву</label>'+talk('<textarea id="text15" rows="3" maxlength="700" placeholder="Круасан із куркою, сиром і часниковим соусом"></textarea>','text15','Продиктувати опис')+'</div>'+voice21('mainVoice161')+
       '<p class="note20">Назви мережу, страву й розмір порції. За замовчуванням — Україна.</p></section>'+
       '<details class="det21 par21"><summary>Додаткові параметри'+ic20('chev')+'</summary><div class="form21">'+sw21('Пошук у меню мереж','id="search1611" checked','Платний вебпошук, якщо названо мережу')+
@@ -268,7 +269,7 @@ function photoPanel15(){
         '<label class="fl21"><span class="lb21">Мова диктування</span><select id="lang16"><option value="uk-UA">Українська</option><option value="ru-RU">Російська</option></select></label>'+
         '<label class="fl21"><span class="lb21">Діаметр тарілки, см</span><input type="number" id="size15" min="5" max="100" step="any" inputmode="decimal"></label>'+
         '<label class="drop21 small21">'+ic20('image')+'<b>Та сама тарілка збоку</b><input id="side15" type="file" accept="image/*" aria-label="Та сама тарілка збоку"></label><img hidden id="picSide15" class="side21" alt="Фото збоку"><button type="button" id="clearSide15" class="wide" hidden>Прибрати друге фото</button></div></details>'+
-      stageBox21('an15',['Дані підготовлено','ШІ оцінює страву','Результат'])+'<p id="status15" role="status" class="muted st21" hidden></p>'+
+      '<p id="status15" role="status" class="muted st21" hidden></p>'+
       '<button class="primary wide cta21" id="analyze15">Оцінити страву</button><p class="note20 c21">Аналіз OpenAI і вебпошук платні. Пошук можна вимкнути в параметрах.</p>'+
       '<button type="button" id="restart162" class="gate21">'+ic20('refresh')+'<span>Почати заново</span></button></form></div>'+
     '<div id="result15" hidden><form id="review15" class="form21"><section class="fs21"><div class="orig21"><strong id="origin1610"></strong> <a id="pdf1610" class="link21" hidden target="_blank" rel="noopener noreferrer" href="https://ukraine.mcdonalds.ua/static/restaurants/consist.pdf">Таблиця КБЖВ ↗</a><span id="links1611"></span></div><p id="note15" class="muted" aria-live="polite"></p>'+
@@ -502,7 +503,7 @@ function progress21(){
 function weight21(days,g){
   const all=Object.entries(state.days).filter(([,v])=>Number.isFinite(v?.weight)).sort().map(([d,v])=>({d,v:v.weight})),last=all[all.length-1],from=days[0]?.d||today();
   const pts=all.filter(x=>x.d>=from&&x.d<=today()),dlt=pts.length>1?pts[pts.length-1].v-pts[0].v:null,target=n(g.target),d=day();
-  const form='<form id="weight" class="wForm21" data-free><div class="fl21" data-qty><span class="lb21">Вага за обрану дату, кг</span>'+step21('<input name="weight" type="number" inputmode="decimal" min="0" step="any" required aria-label="Вага, кг" data-base="'+(last?last.v:70)+'" value="'+esc(d.weight??'')+'">',0.1)+'</div><div class="two21"><label class="dateLine20 datePill21">'+ic20('cal')+'<span>'+dateShort21(date)+'</span><input type="date" aria-label="Дата зважування" value="'+date+'" onchange="changeDate(this.value)"></label><button class="primary">Зберегти вагу</button></div></form>';
+  const form='<form id="weight" class="wForm21" data-free><div class="fl21" data-qty><span class="lb21">Вага за обрану дату, кг</span>'+step21('<input name="weight" type="number" inputmode="decimal" min="0" step="any" required aria-label="Вага, кг" data-base="'+(last?last.v:70)+'" value="'+esc(d.weight??'')+'">',0.1)+'</div><div class="two21"><label class="dateLine20 datePill21">'+ic20('cal')+'<span>'+(date===today()?'Сьогодні':dateShort21(date))+'</span><input type="date" aria-label="Дата зважування" value="'+date+'" onchange="changeDate(this.value)"></label><button class="primary">Зберегти вагу</button></div></form>';
   let goal='';
   if(last&&target>0){const st=all[0].v,left=last.v-target,span=st-target,done=Math.abs(left)<.05||(span!==0&&left/span<0),fr=done?1:span?Math.min(1,Math.max(0,(st-last.v)/span)):0;
     goal='<div class="goal21"><div><span>'+(done?'Ціль досягнуто':'До цілі '+fmt(Math.abs(left))+' кг')+'</span><b>'+Math.round(fr*100)+'%</b></div><div class="bar20 lime21" role="progressbar" aria-label="Прогрес до цільової ваги" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(fr*100)+'"><i data-grow="'+(fr*100).toFixed(1)+'"></i></div><small>Перший запис '+fmt(st)+' кг · ціль '+fmt(target)+' кг</small></div>'}
@@ -516,7 +517,7 @@ function kcal21(days,withFood){
   if(!withFood.length)return empty21('chart','Даних за цей період немає','Записуй їжу у щоденнику — тут з’являться калорії, БЖВ і виконання цілей.','<button type="button" class="go20b" onclick="setTab(0)">'+ic20('diary')+'<span>Відкрити щоденник</span></button>');
   const avg=mean21(withFood,x=>x.t.k),bars=group21(days,x=>x.t?x.t.k:null,x=>n(x.g.k)>0?x.g.k:null);
   charts21.k={type:'bar',bars,unit:'ккал',cls:b=>b.v!==null&&b.g&&Balance1617.judge(b.v,b.g,Balance1617.T.KCAL,true).state==='over'?'bOver21':'bLime21',label:'Калорії'};
-  return '<section><div class="cardHead20"><span class="ci20">'+ic20('flame')+'</span><h3>Калорії</h3></div><div class="wNow21"><b>'+big20(avg)+'</b> ккал<small>у середньому за день · днів із записами: '+withFood.length+'</small></div><div class="ch21" data-chart="k"></div>'+legend21([['bLime21','До цілі та в межах'],['bOver21','Перевищення'],['gLine21','Ціль']])+(bars[0].size>1?'<p class="note20">Стовпчик — середнє за '+bars[0].size+' дн.</p>':'')+'</section>';
+  return '<section><div class="cardHead20"><span class="ci20">'+ic20('flame')+'</span><h3>Калорії</h3></div><div class="wNow21"><b>'+big20(Math.round(avg))+'</b> ккал<small>у середньому за день · днів із записами: '+withFood.length+'</small></div><div class="ch21" data-chart="k"></div>'+legend21([['bLime21','До цілі та в межах'],['bOver21','Перевищення'],['gLine21','Ціль']])+(bars[0].size>1?'<p class="note20">Стовпчик — середнє за '+bars[0].size+' дн.</p>':'')+'</section>';
 }
 const MACN21={p:['Білки','mP20'],f:['Жири','mF20'],c:['Вуглеводи','mC20']};
 function macros21(days,withFood){
@@ -545,9 +546,9 @@ function table21(){
   const t=today(),mon=weekStart20(t),W=range21(0).filter(x=>x.n||x.w||x.kg!==null);if(!W.length)return '';
   const cols=[['Цей тиждень',x=>x.d>=mon],['Минулий',x=>x.d>=add21(mon,-7)&&x.d<mon],['30 днів',x=>x.d>add21(t,-30)]].map(([name,f])=>[name,W.filter(f)]);
   const cell=(l,f,u)=>{const v=mean21(l,f);return v===null?'—':big20(Calc1614.round1(v))+(u?' '+u:'')};
-  const rows=[['Калорії',l=>cell(l,x=>x.t?x.t.k:null)],['Білки, г',l=>cell(l,x=>x.t?x.t.p:null)],['Жири, г',l=>cell(l,x=>x.t?x.t.f:null)],['Вуглеводи, г',l=>cell(l,x=>x.t?x.t.c:null)],['Вода, мл',l=>cell(l,x=>x.w>0?x.w:null)],['Вага, зміна, кг',l=>{const w=l.filter(x=>x.kg!==null);return w.length>1?signed21(Calc1614.round1(w[w.length-1].kg-w[0].kg)):'—'}],['Днів із записами',l=>String(l.filter(x=>x.n).length)]];
+  const rows=[['Калорії',l=>{const v=mean21(l,x=>x.t?x.t.k:null);return v===null?'—':big20(Math.round(v))}],['Білки, г',l=>cell(l,x=>x.t?x.t.p:null)],['Жири, г',l=>cell(l,x=>x.t?x.t.f:null)],['Вуглеводи, г',l=>cell(l,x=>x.t?x.t.c:null)],['Вода, мл',l=>{const v=mean21(l,x=>x.w>0?x.w:null);return v===null?'—':big20(Math.round(v))}],['Вага, зміна, кг',l=>{const w=l.filter(x=>x.kg!==null);return w.length>1?signed21(Calc1614.round1(w[w.length-1].kg-w[0].kg)):'—'}],['Днів із записами',l=>String(l.filter(x=>x.n).length)]];
   const P=range21(per21).filter(x=>x.n).reverse();
-  return '<section><div class="cardHead20"><span class="ci20">'+ic20('cal')+'</span><h3>Тижні та місяць</h3></div><div class="tw21"><table><thead><tr><th scope="col">У середньому за день</th>'+cols.map(c=>'<th scope="col">'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([n0,f])=>'<tr><th scope="row">'+n0+'</th>'+cols.map(c=>'<td>'+f(c[1])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
+  return '<section><div class="cardHead20"><span class="ci20">'+ic20('cal')+'</span><h3>Тижні та місяць</h3></div><div class="tw21"><table><thead><tr><th scope="col">На день</th>'+cols.map(c=>'<th scope="col">'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([n0,f])=>'<tr><th scope="row">'+n0+'</th>'+cols.map(c=>'<td>'+f(c[1])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
     (P.length?'<details class="det21"><summary>Дані за днями'+ic20('chev')+'</summary><div class="tw21"><table><thead><tr><th scope="col">Дата</th><th scope="col">ккал</th><th scope="col">Б</th><th scope="col">Ж</th><th scope="col">В</th></tr></thead><tbody>'+P.slice(0,92).map(x=>'<tr><th scope="row">'+day21(x.d)+'</th><td>'+big20(Math.round(x.t.k))+'</td><td>'+fmt(x.t.p)+'</td><td>'+fmt(x.t.f)+'</td><td>'+fmt(x.t.c)+'</td></tr>').join('')+'</tbody></table></div></details>':'')+'</section>';
 }
 function weights21(){
@@ -618,7 +619,7 @@ function cabHome21(){
   const tile=(ic,v,u,l)=>'<div class="tile21">'+ic20(ic)+'<b>'+(v===null?'—':v)+(v===null?'':'<small> '+u+'</small>')+'</b><span>'+l+'</span></div>',num=v=>Number.isFinite(v)&&v>0?fmt(v):null;
   return '<div class="cabTop21"><span class="av20 big21a" aria-hidden="true">'+(ini21()?esc(ini21()):ic20('user'))+'</span><h2>'+(name21()?esc(name21()):'Особистий кабінет')+'</h2><p>'+(p&&GOAL_NAMES1615[p.goal]?'Ціль: '+GOAL_NAMES1615[p.goal]:'Заповни профіль, щоб розрахувати норми')+'</p><button type="button" class="ib21" onclick="openCabinet163(\'profile\')">'+ic20('edit')+'<span>'+(p?'Редагувати профіль':'Заповнити профіль')+'</span></button></div>'+
     '<div class="tiles21">'+tile('scale',num(last??p?.weight),'кг','Вага')+tile('ruler',num(p?.height),'см','Зріст')+tile('cake',num(age),'р.','Вік')+tile('target',num(p?.target??g.target),'кг','Цільова вага')+'</div>'+
-    '<section class="today1617"><div class="cardHead20"><span class="ci20">'+ic20('flame')+'</span><h3>Сьогодні</h3></div><p><b>'+big20(t.k)+'</b> / '+big20(g.k)+' ккал'+(b.state==='empty'||!(n(g.k)>0)?'':' · '+(rest>=0?'Залишилось '+big20(rest):'Перевищення '+big20(-rest))+' ккал')+'</p><div class="bar20 lime21"><i data-grow="'+pc.toFixed(1)+'"></i></div>'+(b.state==='empty'||b.k.state!=='left'?stateLine1617(b):'')+
+    '<section class="today1617"><div class="cardHead20"><span class="ci20">'+ic20('flame')+'</span><h3>Сьогодні</h3></div><p><b>'+big20(t.k)+'</b> / '+big20(g.k)+' ккал'+(b.state==='empty'||!(n(g.k)>0)?'':'<span>'+(rest>=0?'Залишилось '+big20(rest):'Перевищення '+big20(-rest))+' ккал</span>')+'</p><div class="bar20 lime21"><i data-grow="'+pc.toFixed(1)+'"></i></div>'+(b.state==='empty'||b.k.state!=='left'?stateLine1617(b):'')+
       '<div class="norm21"><span class="mP20"><i></i>Б '+big20(g.p)+' г</span><span class="mF20"><i></i>Ж '+big20(g.f)+' г</span><span class="mC20"><i></i>В '+big20(g.c)+' г</span><span class="mW21"><i></i>'+big20(g.w)+' мл</span></div><small class="muted">Добові норми на сьогодні</small></section>'+
     '<section class="rows21g">'+row21('chart','Прогрес',last?'Остання вага '+fmt(last)+' кг':'Графіки ваги, калорій і БЖВ',"openCabinet163('progress')")+row21('user','Профіль',profileHint1615(),"openCabinet163('profile')")+row21('target','Щоденні цілі',g.k+' ккал · '+g.w+' мл · '+g.target+' кг',"openCabinet163('goals')")+row21('box','Мої дані','Резервна копія, імпорт, скидання',"openCabinet163('data')")+row21('gear','Налаштування','Тема, мова, оновлення','setTab(4)')+'</section>';
 }
@@ -705,6 +706,7 @@ async function swInit21(){
 async function checkUpd21(byUser){
   if(!swReg21){if(byUser)setUpd21('serviceWorker'in navigator?'off':'none');return}
   if(upd21.st==='ready'||upd21.st==='load')return;if(!byUser&&Date.now()-swLast21<15000)return;swLast21=Date.now();
+  if(navigator.onLine===false){if(byUser)setUpd21('off');return}
   if(byUser)setUpd21('check');
   try{await swReg21.update()}catch{if(byUser)setUpd21(navigator.onLine===false?'off':'fail');return}
   if(swReg21.waiting&&navigator.serviceWorker.controller)return ready21sw(swReg21.waiting);

@@ -1,4 +1,4 @@
-// Test build PROTOCOL α (2.0.0-alpha.2, folder alpha/): it must not touch the working version.
+// Test build PROTOCOL α (2.0.0-alpha.3, folder alpha/): it must not touch the working version.
 // Own storage keys, own Service Worker cache and scope, own manifest and icon, no cloud and no server reminders,
 // copying from the working version only by hand and only one way; the calculation is the same code.
 // Synthetic data only.
@@ -44,14 +44,14 @@ test("хранилище: localStorage только через префикс al
 
 test("Service Worker: свой кэш (не protocol-…), удаляет только свои кэши, работает только в папке alpha", () => {
   const name = ALPHA_SW.match(/const C = '([^']+)'/)[1];
-  assert.equal(name, "alpha20-2.0.0-alpha.2");
+  assert.equal(name, "alpha20-2.0.0-alpha.3");
   assert.ok(!name.startsWith("protocol-"), "рабочий SW при обновлении удаляет все кэши protocol-…");
   assert.match(ALPHA_SW, /k\.startsWith\(OWN\) && k !== C/);
   assert.match(ALPHA_SW, /\.startsWith\(self\.registration\.scope\)/, "запросы вне своей папки не перехватываются");
   assert.doesNotMatch(ALPHA_SW, /addEventListener\('push'/, "push-уведомлений нет");
   assert.match(ALPHA_SW, /const ALPHA20=/);
-  assert.match(ALPHA_HTML, /serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/'\}\)/);
-  assert.match(ALPHA_HTML, /version:'2\.0\.0-alpha\.2'/);
+  assert.match(ALPHA_HTML, /serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/);
+  assert.match(ALPHA_HTML, /version:'2\.0\.0-alpha\.3'/);
   assert.doesNotMatch(read("sw.js"), /alpha/i, "рабочий sw.js не изменён");
 });
 
@@ -95,15 +95,16 @@ test("alpha не видит и не меняет данные рабочей в�
 
 test("облако и серверные напоминания: alpha не делает запросов к серверам напоминаний и облака", async () => {
   const seen = [];
-  const a = await openApp(browser, { app: "alpha", query: "?cloud=test", seed: V4, extraStorage: { [ALPHA_NS + "protocol-push-settings"]: JSON.stringify({ token: "t", enabled: true }) },
+  const a = await openApp(browser, { app: "alpha", query: "?cloud=test", seed: V4, answer: "СКИНУТИ", extraStorage: { [ALPHA_NS + "protocol-push-settings"]: JSON.stringify({ token: "t", enabled: true }) },
     push: (m, p) => { seen.push(m + " " + p); return { status: 200, json: {} }; } });
   await a.page.evaluate(async () => { await enablePush(); await syncPush(true); await testPush(); await disablePush(true); queueSync(); });
   await a.page.evaluate(() => { setTab(2); });
   await a.page.waitForTimeout(500);
   // a full reset with a saved key must not reset the server reminders of the working version
-  await a.page.evaluate(() => { window.prompt = () => "СКИНУТИ"; });
   await a.page.evaluate(() => resetAll());
   await a.page.waitForTimeout(300);
+  assert.ok(a.dialogs.some(d => /введи СКИНУТИ/.test(d)));
+  assert.equal(await a.page.evaluate(() => Object.values(state.days).flatMap(d => d.food).length + state.supp.length), 0, "данные alpha сброшены");
   assert.deepEqual(seen, [], "нет запросов к /register, /reset, /test");
   assert.equal(a.requests.filter(r => r.includes(CLOUD)).length, 0, "нет запросов к облаку");
   assert.equal(a.requests.filter(r => r.includes(PUSH)).length, 0);
