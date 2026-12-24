@@ -1,10 +1,12 @@
-// Service Worker of the test build PROTOCOL α (2.0.0-alpha.2), folder /alpha/ only.
+// Service Worker of the test build PROTOCOL α (2.0.0-alpha.3), folder /alpha/ only.
 // Its cache names start with 'alpha20-', not 'protocol-': the working version deletes every 'protocol-…' cache
 // when it updates, and this worker deletes only its own 'alpha20-…' caches. No push here: server reminders are
 // off in the test build.
-const C = 'alpha20-2.0.0-alpha.2';
+const C = 'alpha20-2.0.0-alpha.3';
 const OWN = 'alpha20-';
-const VERSION = '2.0.0-alpha.2';
+const VERSION = '2.0.0-alpha.3';
+// alpha.1 and alpha.2 have no «Оновити» button: from them the update is taken at once, as before.
+const LEGACY = ['alpha20-2.0.0-alpha.1', 'alpha20-2.0.0-alpha.2'];
 const shell = new URL('index.html', self.registration.scope).href;
 const fresh = shell + '?release=' + VERSION;
 const ready = html => html.includes('const ALPHA20=') && html.includes("version:'" + VERSION + "'");
@@ -16,8 +18,14 @@ self.addEventListener('install', e => {
     if (!page.ok || !ready(await page.clone().text())) throw new Error('Release not ready');
     await cache.addAll(['./manifest.json','./icon.svg','./icon-180.png']);
     await cache.put(shell, page);
-    await self.skipWaiting();
+    // Later versions wait: the page shows «Доступна нова версія» and sends SKIP after «Оновити».
+    if ((await caches.keys()).some(k => LEGACY.includes(k))) await self.skipWaiting();
   })());
+});
+
+self.addEventListener('message', e => {
+  if (e.data?.type === 'SKIP') self.skipWaiting();
+  if (e.data?.type === 'VERSION') e.ports[0]?.postMessage(VERSION);
 });
 
 self.addEventListener('activate', e => {
