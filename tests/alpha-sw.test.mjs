@@ -79,9 +79,8 @@ test("два сервис-воркера: каждый управляет сво
   await waitCaches(prod, ["alpha20-2.0.0-alpha.3", "protocol-1.16.99"]); // α cache is still there
   // a new release of α: downloaded in the background, waits; the page offers it, «Оновити» installs it
   next("2.0.0-alpha.4");
-  await alpha.bringToFront();
-  await alpha.evaluate(() => { setTab(4); });
-  await alpha.click('button:has-text("Перевірити оновлення")');
+  await alpha.bringToFront(); // returning to the page may start the check by itself; the manual button has its own test below
+  await alpha.evaluate(() => { setTab(4); swLast21 = 0; return checkUpd21(); });
   await alpha.waitForSelector("#upd21.in20");
   assert.match(await alpha.textContent("#upd21"), /Доступна нова версія.*2\.0\.0-alpha\.4/s);
   assert.equal(await alpha.evaluate(() => ALPHA20.version), "2.0.0-alpha.3", "без «Оновити» страница не меняется");
