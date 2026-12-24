@@ -48,7 +48,7 @@ function dialog21({title='',text='',ok='Так',cancel='Скасувати',sing
     ask21=done;const no=()=>done(input?null:false);
     f.onsubmit=e=>{e.preventDefault();done(inp?inp.value:true)};box.querySelector('[data-no]')?.addEventListener('click',no);
     box.onclick=e=>{if(e.target===box&&!input)no()};box.esc21=no;
-    document.body.append(box);void box.offsetHeight;box.classList.add('in20');(inp||f.querySelector('button:last-of-type')).focus({preventScroll:true});
+    document.body.append(box);void box.offsetHeight;box.classList.add('in20');(inp||(danger&&f.querySelector('[data-no]'))||f.querySelector('button:last-of-type')).focus({preventScroll:true});
   });
 }
 function ask20(text,o={}){return dialog21({text:String(text),ok:/^Видалити/.test(text)?'Видалити':'Так',...o})}

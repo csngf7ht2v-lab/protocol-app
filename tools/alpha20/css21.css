@@ -268,3 +268,5 @@ button.danger{color:var(--danger20)}.dangerBtn21{color:var(--danger20);backgroun
 @media (max-width:389px){.wd21{margin:0 -16px;gap:1px}.lbl20{font-size:12.8px}.prog21 b{font-size:14.4px}.prog21{padding:13px 8px;gap:2px 8px}.prog21 .ci20{width:36px;height:36px}}
 @media (max-width:374px){.wd21{gap:0;margin:0 -18px}.prog21 b{font-size:13.2px;letter-spacing:-.02em}.prog21{padding:12px 6px}.prog21 .ci20{width:30px;height:30px}.mt21 .lbl20{font-size:10.2px!important}.mt21 button{padding:10px 5px}}
 @media (max-width:389px){.m20 .lbl20{font-size:13.8px;gap:6px}}
+.sheet20 .chips20{flex-wrap:nowrap}.sheet20 .chips20 .chip20{flex:1 1 0;min-width:0;padding:8px 2px;font-size:clamp(12.5px,3.7vw,15px)}
+section:has(#profile1615){padding:0;border:0;background:none;box-shadow:none}
