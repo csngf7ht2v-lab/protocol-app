@@ -133,3 +133,20 @@ test("300 сохранённых продуктов: список и поиск 
   assert.deepEqual(a.errors, []);
   await a.close();
 });
+
+test("время и дата как в Safari (минимальная высота не действует): точная высота, строка ровно посередине, без системного вида", async () => {
+  for (const width of [320, 393]) {
+    const a = await openApp(browser, { app: "alpha", seed: richSeed(TODAY), viewport: { width, height: 852 }, reducedMotion: "reduce" });
+    await a.page.addStyleTag({ content: "input[type=time],input[type=date]{min-height:0!important}" });
+    const box = sel => a.page.evaluate(q => { const e = document.querySelector(q), c = getComputedStyle(e), n = x => parseFloat(c[x]); return { look: c.appearance, h: e.getBoundingClientRect().height, line: n("lineHeight"), top: n("paddingTop") + n("borderTopWidth"), bottom: n("paddingBottom") + n("borderBottomWidth") }; }, sel);
+    const check = (b, name) => { assert.equal(b.look, "none", name); assert.equal(b.top, b.bottom, name); assert.equal(b.h, b.line + b.top + b.bottom, name + ": в поле ровно одна строка и равные отступы"); assert.ok(b.h >= 48, name + " " + b.h); };
+    await a.page.evaluate(() => { setTab(2); openSupp21(); });
+    check(await box("#supp [name=time]"), "время приёма");
+    await a.page.click('#tq21 button:has-text("18:00")');
+    assert.equal(await a.page.inputValue("#supp [name=time]"), "18:00");
+    await a.page.evaluate(() => { closeSheet21(); setTab(3); openCabinet163("profile"); });
+    check(await box("#profile1615 [type=date]"), "дата рождения");
+    assert.deepEqual(a.errors, []);
+    await a.close();
+  }
+});

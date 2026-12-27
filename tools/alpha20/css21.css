@@ -270,3 +270,9 @@ button.danger{color:var(--danger20)}.dangerBtn21{color:var(--danger20);backgroun
 @media (max-width:389px){.m20 .lbl20{font-size:13.8px;gap:6px}}
 .sheet20 .chips20{flex-wrap:nowrap}.sheet20 .chips20 .chip20{flex:1 1 0;min-width:0;padding:8px 2px;font-size:clamp(12.5px,3.7vw,15px)}
 section:has(#profile1615){padding:0;border:0;background:none;box-shadow:none}
+/* Time and date in Safari (iPhone): the native control ignores min-height and puts the text at the top of the box. So the
+   native look is off and the height is exact: one line + equal paddings — the text is in the middle wherever Safari puts it. */
+#supp .time169 input[type=time]{-webkit-appearance:none;appearance:none;width:100%;min-height:0;height:52px;padding:12px 0;line-height:28px;text-align:center}
+#supp .time169 input::-webkit-date-and-time-value{height:28px;line-height:28px;margin:0;text-align:center}
+#profile1615 input[type=date]{min-height:0;height:50px;padding:12px 14px;line-height:24px}
+#profile1615 input[type=date]::-webkit-date-and-time-value{height:24px;line-height:24px}
