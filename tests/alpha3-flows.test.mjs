@@ -221,7 +221,7 @@ test("цели и профиль: сохраняются прежней логи
   assert.doesNotMatch(await p.content(), /value="synthetic-key"/, "ключ не показывается");
   await p.click('button:has-text("Видалити збережений ключ")');
   await p.waitForFunction(() => !pushCredential());
-  assert.match(await p.textContent("#view"), /Версія 2\.0\.0-alpha\.3/);
+  assert.match(await p.textContent("#view"), /Версія 2\.0\.0-alpha\.4/);
   assert.equal(a.requests.filter(r => /workers\.dev/.test(r)).length, 0);
   assert.deepEqual(a.errors, []);
   await a.close();

@@ -1,10 +1,10 @@
-// Service Worker of the test build PROTOCOL α (2.0.0-alpha.3), folder /alpha/ only.
+// Service Worker of the test build PROTOCOL α (2.0.0-alpha.4), folder /alpha/ only.
 // Its cache names start with 'alpha20-', not 'protocol-': the working version deletes every 'protocol-…' cache
 // when it updates, and this worker deletes only its own 'alpha20-…' caches. No push here: server reminders are
 // off in the test build.
-const C = 'alpha20-2.0.0-alpha.3';
+const C = 'alpha20-2.0.0-alpha.4';
 const OWN = 'alpha20-';
-const VERSION = '2.0.0-alpha.3';
+const VERSION = '2.0.0-alpha.4';
 // alpha.1 and alpha.2 have no «Оновити» button: from them the update is taken at once, as before.
 const LEGACY = ['alpha20-2.0.0-alpha.1', 'alpha20-2.0.0-alpha.2'];
 const shell = new URL('index.html', self.registration.scope).href;
